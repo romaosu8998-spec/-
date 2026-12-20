@@ -1,0 +1,52 @@
+
+
+```html
+{% extends "base.html" %}
+
+{% block title %}Доступ подтверждён{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="auth-wrapper">
+        <div class="card access-granted-card">
+            <div class="success-icon">✓</div>
+
+            <h1>Доступ подтверждён</h1>
+
+            <p class="success-message">
+                Код доступа успешно проверен.
+            </p>
+
+            <p class="text-muted">
+                Данные аренды подтверждены системой.
+            </p>
+
+            <div class="rental-info">
+                <p>
+                    <strong>Аренда №</strong> {{ rental.id }}
+                </p>
+                <p>
+                    <strong>Склад:</strong> {{ rental.cell.warehouse.name }}
+                </p>
+                <p>
+                    <strong>Ячейка:</strong> №{{ rental.cell.number }}
+                </p>
+                <p>
+                    <strong>Период аренды:</strong>
+                    {{ rental.start_date }} — {{ rental.end_date }}
+                </p>
+            </div>
+
+            <a href="{{ url_for('my_rentals') }}" class="btn btn-primary btn-block">
+                Перейти к моим арендам
+            </a>
+
+            <a href="{{ url_for('catalog') }}" class="btn btn-secondary btn-block">
+                Вернуться в каталог
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+```
+

@@ -1,0 +1,194 @@
+
+{% extends "base.html" %}
+
+{% block title %}Вход в систему{% endblock %}
+
+{% block content %}
+<style>
+    .auth-page {
+        min-height: 72vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 35px 15px;
+    }
+
+    .auth-card {
+        width: 100%;
+        max-width: 440px;
+        background: #ffffff;
+        padding: 42px;
+        border-radius: 22px;
+        box-shadow: 0 15px 50px rgba(15, 35, 65, 0.12);
+        border: 1px solid #e8edf5;
+    }
+
+    .auth-icon {
+        width: 65px;
+        height: 65px;
+        margin: 0 auto 22px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #e8efff;
+        color: #234fc7;
+        border-radius: 18px;
+        font-size: 30px;
+    }
+
+    .auth-title {
+        text-align: center;
+        font-size: 28px;
+        color: #172b4d;
+        margin: 0 0 10px;
+        font-weight: 700;
+    }
+
+    .auth-subtitle {
+        text-align: center;
+        color: #77849a;
+        font-size: 14px;
+        margin-bottom: 32px;
+        line-height: 1.6;
+    }
+
+    .auth-field {
+        margin-bottom: 22px;
+    }
+
+    .auth-field label {
+        display: block;
+        margin-bottom: 9px;
+        font-weight: 600;
+        color: #344563;
+        font-size: 14px;
+    }
+
+    .auth-input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 14px 16px;
+        border: 1px solid #dce3ee;
+        border-radius: 11px;
+        font-size: 15px;
+        background: #f9fbfe;
+        color: #172b4d;
+        transition: 0.2s;
+    }
+
+    .auth-input:focus {
+        outline: none;
+        border-color: #3768dc;
+        background: #ffffff;
+        box-shadow: 0 0 0 4px rgba(55, 104, 220, 0.10);
+    }
+
+    .auth-button {
+        width: 100%;
+        border: none;
+        border-radius: 11px;
+        padding: 15px;
+        background: #2857c5;
+        color: #ffffff;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        margin-top: 8px;
+        transition: 0.2s;
+    }
+
+    .auth-button:hover {
+        background: #1d43a1;
+        transform: translateY(-1px);
+        box-shadow: 0 7px 18px rgba(40, 87, 197, 0.22);
+    }
+
+    .auth-footer {
+        text-align: center;
+        margin-top: 27px;
+        font-size: 14px;
+        color: #77849a;
+    }
+
+    .auth-footer a {
+        color: #2857c5;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .auth-footer a:hover {
+        text-decoration: underline;
+    }
+
+    .auth-error {
+        color: #c62828;
+        font-size: 13px;
+        margin-top: 7px;
+    }
+
+    @media (max-width: 500px) {
+        .auth-card {
+            padding: 28px 22px;
+        }
+
+        .auth-title {
+            font-size: 24px;
+        }
+    }
+</style>
+
+<div class="auth-page">
+    <div class="auth-card">
+
+        <div class="auth-icon">🔐</div>
+
+        <h1 class="auth-title">Добро пожаловать</h1>
+
+        <p class="auth-subtitle">
+            Войдите в личный кабинет системы аренды складских ячеек
+        </p>
+
+        <form method="POST">
+            {{ form.hidden_tag() }}
+
+            <div class="auth-field">
+                {{ form.email.label }}
+
+                {{ form.email(
+                    class="auth-input",
+                    placeholder="Введите ваш email",
+                    autocomplete="email"
+                ) }}
+
+                {% for error in form.email.errors %}
+                    <p class="auth-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div class="auth-field">
+                {{ form.password.label }}
+
+                {{ form.password(
+                    class="auth-input",
+                    placeholder="Введите пароль",
+                    autocomplete="current-password"
+                ) }}
+
+                {% for error in form.password.errors %}
+                    <p class="auth-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            {{ form.submit(class="auth-button") }}
+        </form>
+
+        <div class="auth-footer">
+            Нет аккаунта?
+            <a href="{{ url_for('auth.register') }}">
+                Зарегистрироваться
+            </a>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

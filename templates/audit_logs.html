@@ -1,0 +1,566 @@
+{% extends "base.html" %}
+
+{% block title %}Журнал аудита{% endblock %}
+
+{% block content %}
+
+{# ---------- Справочники событий (вычисляются один раз, а не на каждой строке) ---------- #}
+{% set action_names = {
+    'rental_created': 'Создание заявки',
+    'rental_approved': 'Подтверждение заявки',
+    'rental_rejected': 'Отклонение заявки',
+    'access_code_created': 'Создание кода доступа',
+    'access_code_verified': 'Код доступа подтверждён',
+    'access_code_failed': 'Неверный код доступа',
+    'access_code_blocked': 'Код доступа заблокирован',
+    'access_before_rental': 'Попытка доступа до начала аренды',
+    'access_after_rental': 'Попытка доступа после окончания аренды',
+    'login': 'Вход в систему',
+    'logout': 'Выход из системы',
+    'register': 'Регистрация пользователя'
+} %}
+
+{% set danger_actions = [
+    'access_code_failed',
+    'access_code_blocked',
+    'access_before_rental',
+    'access_after_rental'
+] %}
+{% set success_actions = ['rental_approved', 'access_code_verified'] %}
+{% set warning_actions = ['rental_rejected'] %}
+
+<style>
+    .audit-page {
+        --a-text: #1c2430;
+        --a-muted: #6b7686;
+        --a-line: #e3e8ef;
+        --a-surface: #ffffff;
+        --a-subtle: #f6f8fb;
+        --a-accent: #2455c3;
+
+        --a-ok-bg: #e4f5ec;      --a-ok-fg: #17663d;
+        --a-warn-bg: #fdf0dc;    --a-warn-fg: #8f5206;
+        --a-bad-bg: #fde8e8;     --a-bad-fg: #a82222;
+        --a-info-bg: #e9eff9;    --a-info-fg: #24478f;
+
+        max-width: 1400px;
+        margin: 32px auto;
+        padding: 0 20px;
+        color: var(--a-text);
+        box-sizing: border-box;
+    }
+
+    .audit-page *,
+    .audit-page *::before,
+    .audit-page *::after {
+        box-sizing: border-box;
+    }
+
+    /* ---------- Заголовок ---------- */
+    .audit-title {
+        margin: 0 0 6px;
+        font-size: 30px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+    }
+
+    .audit-subtitle {
+        margin: 0 0 24px;
+        max-width: 62ch;
+        color: var(--a-muted);
+        font-size: 15px;
+        line-height: 1.6;
+    }
+
+    /* ---------- Сводка ---------- */
+    .audit-stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 20px;
+    }
+
+    .audit-stat {
+        padding: 14px 16px;
+        background: var(--a-surface);
+        border: 1px solid var(--a-line);
+        border-radius: 10px;
+    }
+
+    .audit-stat-value {
+        display: block;
+        font-size: 26px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.2;
+    }
+
+    .audit-stat-label {
+        display: block;
+        margin-top: 2px;
+        color: var(--a-muted);
+        font-size: 13px;
+    }
+
+    .audit-stat.is-bad .audit-stat-value  { color: var(--a-bad-fg); }
+    .audit-stat.is-ok .audit-stat-value   { color: var(--a-ok-fg); }
+    .audit-stat.is-warn .audit-stat-value { color: var(--a-warn-fg); }
+
+    /* ---------- Панель журнала ---------- */
+    .audit-card {
+        background: var(--a-surface);
+        border: 1px solid var(--a-line);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    .audit-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 16px;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--a-line);
+    }
+
+    .audit-search {
+        flex: 1 1 260px;
+        min-width: 0;
+        max-width: 380px;
+        padding: 9px 12px;
+        font: inherit;
+        font-size: 14px;
+        color: var(--a-text);
+        background: var(--a-surface);
+        border: 1px solid var(--a-line);
+        border-radius: 8px;
+    }
+
+    .audit-search:focus-visible,
+    .audit-filter:focus-visible {
+        outline: 2px solid var(--a-accent);
+        outline-offset: 2px;
+    }
+
+    .audit-filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .audit-filter {
+        padding: 7px 12px;
+        font: inherit;
+        font-size: 13px;
+        color: var(--a-muted);
+        background: var(--a-surface);
+        border: 1px solid var(--a-line);
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+    .audit-filter:hover {
+        color: var(--a-text);
+        background: var(--a-subtle);
+    }
+
+    .audit-filter.is-active {
+        color: #fff;
+        background: var(--a-accent);
+        border-color: var(--a-accent);
+    }
+
+    .audit-shown {
+        margin-left: auto;
+        color: var(--a-muted);
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    /* ---------- Таблица ---------- */
+    .audit-table-wrapper {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    .audit-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+    }
+
+    .audit-table th {
+        position: sticky;
+        top: 0;
+        padding: 12px 16px;
+        text-align: left;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--a-muted);
+        white-space: nowrap;
+        background: var(--a-subtle);
+        border-bottom: 1px solid var(--a-line);
+    }
+
+    .audit-table td {
+        padding: 14px 16px;
+        vertical-align: top;
+        line-height: 1.5;
+        border-bottom: 1px solid var(--a-line);
+    }
+
+    .audit-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .audit-table tbody tr:hover td {
+        background: var(--a-subtle);
+    }
+
+    /* Подсветка строк с проблемами — линия слева */
+    .audit-table tr.kind-danger td:first-child {
+        box-shadow: inset 3px 0 0 var(--a-bad-fg);
+    }
+
+    .col-id {
+        width: 72px;
+        color: var(--a-muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .col-date {
+        width: 140px;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .audit-time {
+        display: block;
+        color: var(--a-muted);
+        font-size: 13px;
+    }
+
+    .col-user {
+        width: 220px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .audit-anonymous {
+        color: var(--a-muted);
+        font-weight: 400;
+    }
+
+    .col-action {
+        width: 240px;
+    }
+
+    .audit-badge {
+        display: inline-block;
+        padding: 4px 10px;
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.4;
+        border-radius: 6px;
+    }
+
+    .badge-normal  { background: var(--a-info-bg); color: var(--a-info-fg); }
+    .badge-success { background: var(--a-ok-bg);   color: var(--a-ok-fg); }
+    .badge-warning { background: var(--a-warn-bg); color: var(--a-warn-fg); }
+    .badge-danger  { background: var(--a-bad-bg);  color: var(--a-bad-fg); }
+
+    .col-details {
+        min-width: 260px;
+        max-width: 560px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .audit-no-details {
+        color: var(--a-muted);
+    }
+
+    .col-ip {
+        width: 140px;
+        color: var(--a-muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 13px;
+        white-space: nowrap;
+    }
+
+    /* ---------- Пустые состояния ---------- */
+    .audit-empty {
+        padding: 56px 20px;
+        text-align: center;
+        color: var(--a-muted);
+    }
+
+    .audit-empty h3 {
+        margin: 0 0 6px;
+        font-size: 18px;
+        color: var(--a-text);
+    }
+
+    .audit-empty p {
+        margin: 0;
+        font-size: 14px;
+    }
+
+    #audit-no-match { display: none; }
+
+    /* ---------- Планшет ---------- */
+    @media (max-width: 900px) {
+        .audit-stats {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .audit-shown { margin-left: 0; width: 100%; }
+    }
+
+    /* ---------- Телефон: строки превращаются в карточки ---------- */
+    @media (max-width: 720px) {
+        .audit-page { margin: 16px auto; padding: 0 12px; }
+        .audit-title { font-size: 24px; }
+
+        .audit-table thead { display: none; }
+
+        .audit-table,
+        .audit-table tbody,
+        .audit-table tr,
+        .audit-table td {
+            display: block;
+            width: 100%;
+        }
+
+        .audit-table tr {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--a-line);
+        }
+
+        .audit-table tbody tr:last-child { border-bottom: none; }
+
+        .audit-table td {
+            display: flex;
+            gap: 12px;
+            padding: 5px 0;
+            border: none;
+            width: 100%;
+            max-width: none;
+        }
+
+        .audit-table tbody tr:hover td { background: transparent; }
+
+        .audit-table td::before {
+            content: attr(data-label);
+            flex: 0 0 96px;
+            color: var(--a-muted);
+            font-size: 13px;
+            font-weight: 400;
+        }
+
+        .audit-table tr.kind-danger { box-shadow: inset 3px 0 0 var(--a-bad-fg); }
+        .audit-table tr.kind-danger td:first-child { box-shadow: none; }
+
+        .audit-time { display: inline; margin-left: 6px; }
+        .col-details { min-width: 0; }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .audit-filter { transition: background-color 0.15s, color 0.15s; }
+    }
+</style>
+
+<div class="audit-page">
+
+    <h1 class="audit-title">Журнал аудита</h1>
+    <p class="audit-subtitle">
+        Действия пользователей, изменения заявок, проверки кодов доступа
+        и события безопасности. Новые записи показываются сверху.
+    </p>
+
+    {% set total = logs|length %}
+    {% set ns = namespace(danger=0, success=0, warning=0) %}
+    {% for log in logs %}
+        {% if log.action in danger_actions %}
+            {% set ns.danger = ns.danger + 1 %}
+        {% elif log.action in success_actions %}
+            {% set ns.success = ns.success + 1 %}
+        {% elif log.action in warning_actions %}
+            {% set ns.warning = ns.warning + 1 %}
+        {% endif %}
+    {% endfor %}
+
+    <div class="audit-stats">
+        <div class="audit-stat">
+            <span class="audit-stat-value">{{ total }}</span>
+            <span class="audit-stat-label">Всего записей</span>
+        </div>
+        <div class="audit-stat is-bad">
+            <span class="audit-stat-value">{{ ns.danger }}</span>
+            <span class="audit-stat-label">Подозрительные события</span>
+        </div>
+        <div class="audit-stat is-ok">
+            <span class="audit-stat-value">{{ ns.success }}</span>
+            <span class="audit-stat-label">Успешные операции</span>
+        </div>
+        <div class="audit-stat is-warn">
+            <span class="audit-stat-value">{{ ns.warning }}</span>
+            <span class="audit-stat-label">Отклонённые заявки</span>
+        </div>
+    </div>
+
+    <div class="audit-card">
+
+        {% if logs %}
+
+        <div class="audit-toolbar">
+            <input
+                type="search"
+                id="audit-search"
+                class="audit-search"
+                placeholder="Поиск по пользователю, событию, IP"
+                aria-label="Поиск по журналу">
+
+            <div class="audit-filters" role="group" aria-label="Фильтр по типу события">
+                <button type="button" class="audit-filter is-active" data-kind="all">Все</button>
+                <button type="button" class="audit-filter" data-kind="danger">Подозрительные</button>
+                <button type="button" class="audit-filter" data-kind="success">Успешные</button>
+                <button type="button" class="audit-filter" data-kind="warning">Отклонённые</button>
+                <button type="button" class="audit-filter" data-kind="normal">Прочие</button>
+            </div>
+
+            <span class="audit-shown" id="audit-shown" aria-live="polite">
+                Показано: {{ total }} из {{ total }}
+            </span>
+        </div>
+
+        <div class="audit-table-wrapper">
+            <table class="audit-table" id="audit-table">
+
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Дата и время</th>
+                        <th>Пользователь</th>
+                        <th>Событие</th>
+                        <th>Подробности</th>
+                        <th>IP-адрес</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                {% for log in logs %}
+
+                    {% set action_name = action_names.get(log.action, log.action) %}
+
+                    {% if log.action in danger_actions %}
+                        {% set kind = 'danger' %}
+                    {% elif log.action in success_actions %}
+                        {% set kind = 'success' %}
+                    {% elif log.action in warning_actions %}
+                        {% set kind = 'warning' %}
+                    {% else %}
+                        {% set kind = 'normal' %}
+                    {% endif %}
+
+                    <tr class="kind-{{ kind }}" data-kind="{{ kind }}">
+
+                        <td class="col-id" data-label="ID">#{{ log.id }}</td>
+
+                        <td class="col-date" data-label="Дата">
+                            {% if log.created_at %}
+                                {{ log.created_at.strftime('%d.%m.%Y') }}
+                                <span class="audit-time">{{ log.created_at.strftime('%H:%M:%S') }}</span>
+                            {% else %}
+                                <span class="audit-no-details">Не указана</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="col-user" data-label="Пользователь">
+                            {% if log.user %}
+                                {{ log.user.email }}
+                            {% else %}
+                                <span class="audit-anonymous">Не авторизован</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="col-action" data-label="Событие">
+                            <span class="audit-badge badge-{{ kind }}">{{ action_name }}</span>
+                        </td>
+
+                        <td class="col-details" data-label="Подробности">
+                            {% if log.details %}{{ log.details }}{% else %}<span class="audit-no-details">Нет данных</span>{% endif %}
+                        </td>
+
+                        <td class="col-ip" data-label="IP-адрес">{{ log.ip_address or '—' }}</td>
+
+                    </tr>
+
+                {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+        <div class="audit-empty" id="audit-no-match">
+            <h3>Ничего не найдено</h3>
+            <p>Измените запрос или выберите другой тип события.</p>
+        </div>
+
+        {% else %}
+
+        <div class="audit-empty">
+            <h3>Записей пока нет</h3>
+            <p>Когда пользователи начнут работать с системой, их действия появятся здесь.</p>
+        </div>
+
+        {% endif %}
+
+    </div>
+</div>
+
+{% if logs %}
+<script>
+(function () {
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#audit-table tbody tr'));
+    var search = document.getElementById('audit-search');
+    var buttons = document.querySelectorAll('.audit-filter');
+    var shown = document.getElementById('audit-shown');
+    var noMatch = document.getElementById('audit-no-match');
+    var wrapper = document.querySelector('.audit-table-wrapper');
+    var total = rows.length;
+    var kind = 'all';
+
+    function apply() {
+        var q = search.value.trim().toLowerCase();
+        var count = 0;
+
+        rows.forEach(function (row) {
+            var okKind = kind === 'all' || row.getAttribute('data-kind') === kind;
+            var okText = !q || row.textContent.toLowerCase().indexOf(q) !== -1;
+            var visible = okKind && okText;
+            row.style.display = visible ? '' : 'none';
+            if (visible) count++;
+        });
+
+        shown.textContent = 'Показано: ' + count + ' из ' + total;
+        noMatch.style.display = count === 0 ? 'block' : 'none';
+        wrapper.style.display = count === 0 ? 'none' : '';
+    }
+
+    search.addEventListener('input', apply);
+
+    buttons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            buttons.forEach(function (b) { b.classList.remove('is-active'); });
+            btn.classList.add('is-active');
+            kind = btn.getAttribute('data-kind');
+            apply();
+        });
+    });
+})();
+</script>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,278 @@
+
+{% extends "base.html" %}
+
+{% block title %}Оформление аренды{% endblock %}
+
+{% block content %}
+<style>
+    .rent-page {
+        max-width: 900px;
+        margin: 35px auto;
+        padding: 15px;
+    }
+
+    .rent-card {
+        background: #ffffff;
+        border: 1px solid #e6ecf4;
+        border-radius: 22px;
+        padding: 35px;
+        box-shadow: 0 12px 40px rgba(15, 35, 65, 0.08);
+    }
+
+    .rent-header {
+        text-align: center;
+        margin-bottom: 30px;
+    }
+
+    .rent-icon {
+        width: 65px;
+        height: 65px;
+        margin: 0 auto 18px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #e8efff;
+        color: #2857c5;
+        border-radius: 18px;
+        font-size: 30px;
+    }
+
+    .rent-title {
+        font-size: 28px;
+        color: #172b4d;
+        margin: 0 0 10px;
+    }
+
+    .rent-subtitle {
+        color: #77849a;
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
+    .rent-info {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 15px;
+        margin-bottom: 30px;
+    }
+
+    .rent-info-item {
+        background: #f5f8fc;
+        padding: 18px;
+        border-radius: 14px;
+        border: 1px solid #e6ecf4;
+    }
+
+    .rent-info-label {
+        font-size: 13px;
+        color: #77849a;
+        margin-bottom: 8px;
+    }
+
+    .rent-info-value {
+        font-size: 17px;
+        font-weight: 700;
+        color: #172b4d;
+    }
+
+    .rent-form-title {
+        font-size: 19px;
+        color: #172b4d;
+        margin-bottom: 20px;
+    }
+
+    .rent-field {
+        margin-bottom: 22px;
+    }
+
+    .rent-field label {
+        display: block;
+        margin-bottom: 9px;
+        color: #344563;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .rent-input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 14px 16px;
+        border: 1px solid #dce3ee;
+        border-radius: 11px;
+        font-size: 15px;
+        background: #f9fbfe;
+        color: #172b4d;
+    }
+
+    .rent-input:focus {
+        outline: none;
+        border-color: #3768dc;
+        background: #ffffff;
+        box-shadow: 0 0 0 4px rgba(55, 104, 220, 0.10);
+    }
+
+    .rent-errors {
+        color: #c62828;
+        font-size: 13px;
+        margin-top: 7px;
+    }
+
+    .rent-warning {
+        background: #fff8e6;
+        border: 1px solid #f3dfaa;
+        color: #805c12;
+        padding: 15px 18px;
+        border-radius: 12px;
+        font-size: 14px;
+        line-height: 1.6;
+        margin-bottom: 25px;
+    }
+
+    .rent-button {
+        display: block;
+        width: 100%;
+        border: none;
+        border-radius: 11px;
+        padding: 15px;
+        background: #2857c5;
+        color: #ffffff;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: 0.2s;
+    }
+
+    .rent-button:hover {
+        background: #1d43a1;
+        transform: translateY(-1px);
+        box-shadow: 0 7px 18px rgba(40, 87, 197, 0.22);
+    }
+
+    .rent-back {
+        text-align: center;
+        margin-top: 22px;
+    }
+
+    .rent-back a {
+        color: #2857c5;
+        text-decoration: none;
+        font-weight: 600;
+    }
+
+    .rent-back a:hover {
+        text-decoration: underline;
+    }
+
+    @media (max-width: 600px) {
+        .rent-card {
+            padding: 25px 20px;
+        }
+
+        .rent-info {
+            grid-template-columns: 1fr;
+        }
+
+        .rent-title {
+            font-size: 24px;
+        }
+    }
+</style>
+
+<div class="rent-page">
+    <div class="rent-card">
+
+        <div class="rent-header">
+            <div class="rent-icon">📦</div>
+
+            <h1 class="rent-title">Оформление аренды</h1>
+
+            <p class="rent-subtitle">
+                Выберите период аренды складской ячейки
+            </p>
+        </div>
+
+        <div class="rent-info">
+            <div class="rent-info-item">
+                <div class="rent-info-label">Склад</div>
+                <div class="rent-info-value">
+                    {{ cell.warehouse.name }}
+                </div>
+            </div>
+
+            <div class="rent-info-item">
+                <div class="rent-info-label">Ячейка</div>
+                <div class="rent-info-value">
+                    № {{ cell.number }}
+                </div>
+            </div>
+
+            <div class="rent-info-item">
+                <div class="rent-info-label">Размер</div>
+                <div class="rent-info-value">
+                    {{ cell.size }}
+                </div>
+            </div>
+
+            <div class="rent-info-item">
+                <div class="rent-info-label">Стоимость в сутки</div>
+                <div class="rent-info-value">
+                    {{ "%.2f"|format(cell.daily_price) }} ₽
+                </div>
+            </div>
+        </div>
+
+        <h2 class="rent-form-title">Период аренды</h2>
+
+        <div class="rent-warning">
+            <strong>Обратите внимание:</strong>
+            заявка отправляется сотруднику склада на подтверждение.
+            Аренда считается оформленной после одобрения заявки.
+        </div>
+
+        <form method="POST">
+            {{ form.hidden_tag() }}
+
+            <div class="rent-field">
+                {{ form.start_date.label }}
+
+                {{ form.start_date(
+                    class="rent-input",
+                    type="date"
+                ) }}
+
+                {% for error in form.start_date.errors %}
+                    <p class="rent-errors">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div class="rent-field">
+                {{ form.end_date.label }}
+
+                {{ form.end_date(
+                    class="rent-input",
+                    type="date"
+                ) }}
+
+                {% for error in form.end_date.errors %}
+                    <p class="rent-errors">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            {% if form.errors %}
+                <div class="rent-errors">
+                    Проверьте правильность заполнения формы.
+                </div>
+            {% endif %}
+
+            {{ form.submit(class="rent-button") }}
+        </form>
+
+        <div class="rent-back">
+            <a href="{{ url_for('catalog') }}">
+                ← Вернуться в каталог
+            </a>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

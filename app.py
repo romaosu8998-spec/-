@@ -1,0 +1,483 @@
+from flask import Flask, redirect, url_for, render_template, request
+from flask import abort
+
+from flask_login import login_required, current_user
+from flask_wtf.csrf import CSRFProtect
+
+from config import Config
+from extensions import db, login_manager
+from decorators import role_required
+
+import models
+from models import User, Warehouse, Cell, Rental, AuditLog, AccessCode
+from auth import auth
+from forms import RentalForm
+import secrets
+import hashlib
+import hmac
+from datetime import datetime, time, date
+from zoneinfo import ZoneInfo
+
+def create_app():
+    app = Flask(__name__)
+    app.config.from_object(Config)
+
+    db.init_app(app)
+
+    login_manager.init_app(app)
+    CSRFProtect(app)
+
+    @login_manager.user_loader
+    def load_user(user_id):
+        return db.session.get(User, int(user_id))
+
+    def add_audit_log(action, details):
+        log = AuditLog(
+            user_id=current_user.id if current_user.is_authenticated else None,
+            action=action,
+            details=details,
+            ip_address=request.remote_addr
+        )
+
+        db.session.add(log)
+
+    def generate_access_code():
+        return f"{secrets.randbelow(100_000_000):08d}"
+
+    def hash_access_code(code):
+        salt = secrets.token_bytes(16)
+
+        derived_key = hashlib.pbkdf2_hmac(
+            "sha256",
+            code.encode("utf-8"),
+            salt,
+            200_000
+        )
+
+        return salt.hex() + ":" + derived_key.hex()
+
+    def verify_access_code(code, stored_hash):
+        salt_hex, hash_hex = stored_hash.split(":")
+
+        salt = bytes.fromhex(salt_hex)
+
+        derived_key = hashlib.pbkdf2_hmac(
+            "sha256",
+            code.encode("utf-8"),
+            salt,
+            200_000
+        )
+
+        return hmac.compare_digest(
+            derived_key.hex(),
+            hash_hex
+        )
+
+        db.session.add(log)
+
+    app.register_blueprint(auth)
+
+    @app.route("/")
+    def index():
+        if current_user.is_authenticated:
+            return redirect(url_for("dashboard"))
+
+        return redirect(url_for("auth.login"))
+
+    @app.route("/dashboard")
+    @login_required
+    def dashboard():
+        return render_template("dashboard.html")
+    
+    @app.route("/catalog")
+    def catalog():
+        size = request.args.get("size", "").strip()
+        max_price = request.args.get("max_price", "").strip()
+
+        query = (
+            Cell.query
+            .join(Warehouse)
+            .filter(
+                Cell.is_available.is_(True),
+                Warehouse.is_active.is_(True)
+            )
+        )
+
+        # Фильтрация по размеру
+        if size in ["S", "M", "L"]:
+            query = query.filter(Cell.size == size)
+
+        # Фильтрация по максимальной цене
+        if max_price:
+            try:
+                price = float(max_price)
+
+                if price >= 0:
+                    query = query.filter(Cell.daily_price <= price)
+
+            except ValueError:
+                max_price = ""
+
+        cells = query.order_by(
+            Warehouse.name,
+            Cell.daily_price
+        ).all()
+
+        return render_template(
+            "catalog.html",
+            cells=cells,
+            selected_size=size,
+            max_price=max_price
+        )
+
+    @app.route("/rent/<int:cell_id>", methods=["GET", "POST"])
+    @login_required
+    @role_required("client", "admin")
+    def rent_cell(cell_id):
+        cell = db.session.get(Cell, cell_id)
+
+        if cell is None or not cell.is_available:
+            return "Ячейка недоступна", 404
+
+        form = RentalForm()
+
+        if form.validate_on_submit():
+            days = (form.end_date.data - form.start_date.data).days
+            total_amount = cell.daily_price * days
+
+            rental = Rental(
+                user_id=current_user.id,
+                cell_id=cell.id,
+                start_date=form.start_date.data,
+                end_date=form.end_date.data,
+                total_amount=total_amount,
+                status="pending"
+            )
+
+            db.session.add(rental)
+
+            db.session.flush()
+
+            print("DEBUG RENTAL ID:", rental.id)
+            
+            add_audit_log(
+                "rental_created",
+                f"Создана заявка №{rental.id} на ячейку {cell.number}"
+            )
+
+            db.session.commit()
+
+            return redirect(url_for("dashboard"))
+
+        return render_template(
+            "rent.html",
+            cell=cell,
+            form=form
+        )
+
+    @app.route("/my-rentals")
+    @login_required
+    @role_required("client", "admin")
+    def my_rentals():
+        rentals = (
+            Rental.query
+            .filter_by(user_id=current_user.id)
+            .order_by(Rental.created_at.desc())
+            .all()
+        )
+
+        return render_template(
+            "my_rentals.html",
+            rentals=rentals
+        )
+
+    @app.route("/employee/rentals")
+    @login_required
+    @role_required("employee", "admin")
+    def employee_rentals():
+        rentals = (
+            Rental.query
+            .order_by(Rental.created_at.desc())
+            .all()
+        )
+
+        return render_template(
+            "employee_rentals.html",
+            rentals=rentals
+        )
+
+    @app.route("/employee/rental/<int:rental_id>/approve", methods=["POST"])
+    @login_required
+    @role_required("employee", "admin")
+    def approve_rental(rental_id):
+        rental = db.session.get(Rental, rental_id)
+
+        if rental is None:
+            return "Заявка не найдена", 404
+
+        if rental.status != "pending":
+            return "Эта заявка уже обработана", 400
+
+        # Проверяем пересечение с другими подтверждёнными арендами
+        conflict = Rental.query.filter(
+            Rental.cell_id == rental.cell_id,
+            Rental.id != rental.id,
+            Rental.status == "approved",
+            Rental.start_date < rental.end_date,
+            Rental.end_date > rental.start_date
+        ).first()
+
+        if conflict:
+            return "На этот период ячейка уже арендована", 409
+
+        rental.status = "approved"
+
+        add_audit_log(
+            "rental_approved",
+            f"Сотрудник {current_user.email} подтвердил заявку №{rental.id}"
+        )
+
+        db.session.commit()
+
+        return redirect(url_for("employee_rentals"))
+
+    @app.route("/employee/rental/<int:rental_id>/reject", methods=["POST"])
+    @login_required
+    @role_required("employee", "admin")
+    def reject_rental(rental_id):
+        rental = db.session.get(Rental, rental_id)
+
+        if rental is None:
+            return "Заявка не найдена", 404
+
+        if rental.status != "pending":
+            return "Эта заявка уже обработана", 400
+
+        rental.status = "rejected"
+
+        add_audit_log(
+            "rental_rejected",
+            f"Сотрудник {current_user.email} отклонил заявку №{rental.id}"
+        )    
+
+        db.session.commit()
+
+        return redirect(url_for("employee_rentals"))
+
+    @app.route("/client-area")
+    @login_required
+    @role_required("client", "admin")
+    def client_area():
+        return """
+        <h1>Кабинет клиента</h1>
+        <p>Доступ разрешён клиентам.</p>
+        <a href="/dashboard">Вернуться в личный кабинет</a>
+        """
+
+    @app.route("/employee-panel")
+    @login_required
+    @role_required("employee", "admin")
+    def employee_panel():
+        return """
+        <h1>Панель сотрудника</h1>
+        <p>Доступ разрешён сотрудникам.</p>
+        <a href="/dashboard">Вернуться в личный кабинет</a>
+        """
+
+    @app.route("/admin-panel")
+    @login_required
+    @role_required("admin")
+    def admin_panel():
+        return """
+        <h1>Панель администратора</h1>
+        <p>Полный доступ к системе.</p>
+        <a href="/dashboard">Вернуться в личный кабинет</a>
+        """
+
+    @app.route("/admin/audit")
+    @login_required
+    @role_required("admin")
+    def audit_logs():
+        logs = (
+            AuditLog.query
+            .order_by(AuditLog.created_at.desc())
+            .limit(500)
+            .all()
+        )
+
+        moscow_tz = ZoneInfo("Europe/Moscow")
+
+        for log in logs:
+            if log.created_at:
+                log.created_at = log.created_at.replace(
+                    tzinfo=ZoneInfo("UTC")
+                ).astimezone(moscow_tz)
+
+        return render_template(
+            "audit_logs.html",
+            logs=logs
+        )
+
+    @app.route(
+        "/my-rentals/<int:rental_id>/generate-code",
+        methods=["POST"]
+    )
+    @login_required
+    @role_required("client", "admin")
+    def generate_rental_code(rental_id):
+        rental = db.session.get(Rental, rental_id)
+
+        if rental is None:
+            return "Заявка не найдена", 404
+
+        if rental.user_id != current_user.id:
+            return "Доступ запрещён", 403
+
+        if rental.status != "approved":
+            return "Аренда ещё не подтверждена", 400
+
+        existing_code = AccessCode.query.filter_by(
+            rental_id=rental.id
+        ).first()
+
+        if existing_code:
+            return "Код доступа уже был создан", 400
+
+        code = generate_access_code()
+
+        expires_at = datetime.combine(
+            rental.end_date,
+            time.max
+        )
+
+        access_code = AccessCode(
+            rental_id=rental.id,
+            code_hash=hash_access_code(code),
+            expires_at=expires_at,
+            failed_attempts=0,
+            is_blocked=False
+        )
+
+        db.session.add(access_code)
+
+        add_audit_log(
+            "access_code_created",
+            f"Создан код доступа для заявки №{rental.id}"
+        )
+
+        db.session.commit()
+
+        return render_template(
+            "access_code_created.html",
+            code=code,
+            rental=rental
+        )
+
+    @app.route(
+        "/my-rentals/<int:rental_id>/check-code",
+        methods=["GET", "POST"]
+    )
+    @login_required
+    @role_required("client", "admin")
+    def check_rental_code(rental_id):
+        rental = db.session.get(Rental, rental_id)
+
+        if rental is None:
+            return "Заявка не найдена", 404
+
+        if rental.user_id != current_user.id:
+            return "Доступ запрещён", 403
+
+        access_code = AccessCode.query.filter_by(
+            rental_id=rental.id
+        ).first()
+
+        if access_code is None:
+            return "Код доступа не создан", 404
+
+        if access_code.is_blocked:
+            return "Код доступа заблокирован", 403
+
+        today = date.today()
+
+        if today < rental.start_date:
+            add_audit_log(
+                "access_before_rental",
+                f"Попытка доступа до начала аренды №{rental.id}"
+            )
+            db.session.commit()
+            return "Срок аренды ещё не начался", 403
+
+        if today > rental.end_date:
+            add_audit_log(
+                "access_after_rental",
+                f"Попытка доступа после окончания аренды №{rental.id}"
+            )
+            db.session.commit()
+            return "Срок аренды завершён", 403
+
+        if datetime.now() > access_code.expires_at:
+            return "Срок действия кода истёк", 403
+
+        if request.method == "POST":
+            entered_code = request.form.get("code", "").strip()
+
+            if verify_access_code(
+                entered_code,
+                access_code.code_hash
+            ):
+                add_audit_log(
+                    "access_code_verified",
+                    f"Успешная проверка кода для аренды №{rental.id}"
+                )
+                db.session.commit()
+
+                return render_template(
+                    "access_granted.html",
+                    rental=rental
+                )
+
+            access_code.failed_attempts += 1
+
+            add_audit_log(
+                "access_code_failed",
+                f"Неверный код доступа для аренды №{rental.id}"
+            )
+
+            if access_code.failed_attempts >= 5:
+                access_code.is_blocked = True
+
+                add_audit_log(
+                    "access_code_blocked",
+                    f"Код доступа аренды №{rental.id} заблокирован после 5 ошибок"
+                )
+
+            db.session.commit()
+
+            if access_code.is_blocked:
+                return "Код заблокирован после 5 неправильных попыток", 403
+
+            return render_template(
+                "check_access_code.html",
+                rental=rental,
+                error="Неверный код. Попробуйте ещё раз."
+            )
+
+        return render_template(
+            "check_access_code.html",
+            rental=rental,
+            error=None
+        )
+
+    return app
+
+
+app = create_app()
+
+
+if __name__ == "__main__":
+    with app.app_context():
+        db.create_all()
+        print("База данных подключена!")
+
+    app.run(debug=True)

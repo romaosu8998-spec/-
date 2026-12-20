@@ -1,0 +1,297 @@
+
+{% extends "base.html" %}
+
+{% block title %}Каталог складских ячеек{% endblock %}
+
+{% block content %}
+
+<style>
+    .catalog-header {
+        margin-bottom: 25px;
+    }
+
+    .catalog-header p {
+        color: #64748b;
+    }
+
+    .filter-box {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 22px;
+        margin-bottom: 30px;
+    }
+
+    .filter-box h2 {
+        margin-top: 0;
+        font-size: 20px;
+    }
+
+    .filter-form {
+        display: flex;
+        align-items: flex-end;
+        gap: 15px;
+        flex-wrap: wrap;
+    }
+
+    .filter-form .form-group {
+        flex: 1;
+        min-width: 180px;
+    }
+
+    .filter-form label {
+        font-size: 14px;
+    }
+
+    .filter-form input,
+    .filter-form select {
+        margin-bottom: 0;
+        max-width: 100%;
+    }
+
+    .filter-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .cells-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 22px;
+    }
+
+    .cell-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 23px;
+        background: white;
+        transition: 0.2s;
+    }
+
+    .cell-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 7px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    .cell-icon {
+        font-size: 35px;
+        margin-bottom: 12px;
+    }
+
+    .cell-card h3 {
+        margin-top: 0;
+        font-size: 20px;
+    }
+
+    .cell-info {
+        color: #64748b;
+        font-size: 14px;
+        margin: 8px 0;
+    }
+
+    .cell-price {
+        font-size: 24px;
+        font-weight: 700;
+        color: #2563eb;
+        margin: 18px 0;
+    }
+
+    .cell-price small {
+        font-size: 13px;
+        color: #64748b;
+        font-weight: 400;
+    }
+
+    .available-label {
+        display: inline-block;
+        padding: 5px 10px;
+        border-radius: 20px;
+        background: #dcfce7;
+        color: #166534;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .empty-result {
+        padding: 30px;
+        text-align: center;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 12px;
+        color: #64748b;
+    }
+
+    @media (max-width: 600px) {
+        .filter-form {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .filter-form .form-group {
+            width: 100%;
+        }
+
+        .filter-actions {
+            flex-direction: column;
+        }
+
+        .filter-actions .btn {
+            text-align: center;
+        }
+    }
+</style>
+
+<div class="catalog-header">
+    <h1>Каталог складских ячеек</h1>
+
+    <p>
+        Выберите подходящую ячейку для безопасного хранения
+        ваших вещей.
+    </p>
+</div>
+
+<div class="filter-box">
+
+    <h2>🔎 Фильтрация ячеек</h2>
+
+    <form method="GET" action="{{ url_for('catalog') }}" class="filter-form">
+
+        <div class="form-group">
+            <label for="size">Размер ячейки</label>
+
+            <select name="size" id="size">
+                <option value="">Все размеры</option>
+
+                <option value="S"
+                    {% if selected_size == 'S' %}selected{% endif %}>
+                    Маленькая (S)
+                </option>
+
+                <option value="M"
+                    {% if selected_size == 'M' %}selected{% endif %}>
+                    Средняя (M)
+                </option>
+
+                <option value="L"
+                    {% if selected_size == 'L' %}selected{% endif %}>
+                    Большая (L)
+                </option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="max_price">Максимальная цена за день</label>
+
+            <input
+                type="number"
+                name="max_price"
+                id="max_price"
+                min="0"
+                step="0.01"
+                placeholder="Например, 500"
+                value="{{ max_price }}"
+            >
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn">
+                Применить фильтры
+            </button>
+
+            <a href="{{ url_for('catalog') }}" class="btn btn-secondary">
+                Сбросить
+            </a>
+        </div>
+
+    </form>
+
+</div>
+
+<h2>Доступные ячейки</h2>
+
+{% if cells %}
+
+    <div class="cells-grid">
+
+        {% for cell in cells %}
+
+            <div class="cell-card">
+
+                <div class="cell-icon">📦</div>
+
+                <h3>
+                    Ячейка №{{ cell.number }}
+                </h3>
+
+                <div class="cell-info">
+                    Размер:
+                    <strong>{{ cell.size }}</strong>
+                </div>
+
+                <div class="cell-info">
+                    Склад:
+                    <strong>{{ cell.warehouse.name }}</strong>
+                </div>
+
+                <div class="cell-price">
+                    {{ cell.daily_price }} ₽
+                    <small>/ сутки</small>
+                </div>
+
+                <span class="available-label">
+                    Доступна для аренды
+                </span>
+
+                <div style="margin-top: 20px;">
+
+                    {% if current_user.is_authenticated
+                        and current_user.role in ['client', 'admin'] %}
+
+                        <a
+                            href="{{ url_for('rent_cell', cell_id=cell.id) }}"
+                            class="btn"
+                        >
+                            Арендовать
+                        </a>
+
+                    {% elif current_user.is_authenticated %}
+
+                        <span class="cell-info">
+                            Ваша роль не позволяет оформить аренду.
+                        </span>
+
+                    {% else %}
+
+                        <a href="{{ url_for('auth.login') }}" class="btn">
+                            Войти для аренды
+                        </a>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+{% else %}
+
+    <div class="empty-result">
+        <h3>Ячейки не найдены</h3>
+
+        <p>
+            По выбранным фильтрам нет доступных ячеек.
+            Попробуйте изменить параметры поиска.
+        </p>
+
+        <a href="{{ url_for('catalog') }}" class="btn">
+            Показать все ячейки
+        </a>
+    </div>
+
+{% endif %}
+
+{% endblock %}

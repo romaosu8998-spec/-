@@ -1,0 +1,66 @@
+
+
+```html
+{% extends "base.html" %}
+
+{% block title %}Проверка кода доступа{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="auth-wrapper">
+        <div class="card auth-card">
+            <div class="auth-icon">🔐</div>
+
+            <h1>Проверка кода доступа</h1>
+
+            <p class="text-muted">
+                Введите код доступа, полученный для вашей аренды.
+            </p>
+
+            <div class="rental-info">
+                <p>
+                    <strong>Аренда №</strong> {{ rental.id }}
+                </p>
+                <p>
+                    <strong>Склад:</strong> {{ rental.cell.warehouse.name }}
+                </p>
+                <p>
+                    <strong>Ячейка:</strong> №{{ rental.cell.number }}
+                </p>
+                <p>
+                    <strong>Период аренды:</strong>
+                    {{ rental.start_date }} — {{ rental.end_date }}
+                </p>
+            </div>
+
+            <form method="POST">
+                {{ form.hidden_tag() }}
+
+                <div class="form-group">
+                    {{ form.access_code.label }}
+
+                    {{ form.access_code(
+                        class="form-control",
+                        placeholder="Введите код доступа",
+                        autocomplete="off"
+                    ) }}
+
+                    {% for error in form.access_code.errors %}
+                        <span class="form-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+
+                {{ form.submit(class="btn btn-primary btn-block") }}
+            </form>
+
+            <div class="auth-footer">
+                <a href="{{ url_for('my_rentals') }}">
+                    Вернуться к моим арендам
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+```
+

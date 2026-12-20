@@ -1,0 +1,234 @@
+
+{% extends "base.html" %}
+
+{% block title %}Код доступа создан{% endblock %}
+
+{% block content %}
+<style>
+    .code-page {
+        max-width: 780px;
+        margin: 40px auto;
+        padding: 15px;
+    }
+
+    .code-card {
+        background: #ffffff;
+        border: 1px solid #e6ecf4;
+        border-radius: 22px;
+        padding: 40px;
+        box-shadow: 0 12px 40px rgba(15, 35, 65, 0.08);
+        text-align: center;
+    }
+
+    .code-success-icon {
+        width: 75px;
+        height: 75px;
+        margin: 0 auto 22px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #e5f7ed;
+        color: #198754;
+        border-radius: 22px;
+        font-size: 35px;
+    }
+
+    .code-title {
+        font-size: 28px;
+        color: #172b4d;
+        margin: 0 0 12px;
+    }
+
+    .code-subtitle {
+        color: #77849a;
+        font-size: 15px;
+        line-height: 1.7;
+        margin-bottom: 30px;
+    }
+
+    .code-box {
+        background: #f5f8fc;
+        border: 1px dashed #b9c9e5;
+        border-radius: 17px;
+        padding: 28px 18px;
+        margin-bottom: 25px;
+    }
+
+    .code-label {
+        font-size: 13px;
+        color: #77849a;
+        margin-bottom: 15px;
+    }
+
+    .access-code {
+        font-size: 40px;
+        font-weight: 800;
+        letter-spacing: 8px;
+        color: #2857c5;
+        font-family: monospace;
+        word-break: break-word;
+        user-select: all;
+    }
+
+    .code-warning {
+        background: #fff8e6;
+        border: 1px solid #f3dfaa;
+        color: #805c12;
+        border-radius: 13px;
+        padding: 18px;
+        text-align: left;
+        font-size: 14px;
+        line-height: 1.7;
+        margin-bottom: 27px;
+    }
+
+    .code-rental-info {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 14px;
+        margin-bottom: 30px;
+        text-align: left;
+    }
+
+    .code-info-item {
+        background: #f5f8fc;
+        padding: 17px;
+        border-radius: 12px;
+    }
+
+    .code-info-label {
+        color: #77849a;
+        font-size: 13px;
+        margin-bottom: 8px;
+    }
+
+    .code-info-value {
+        color: #172b4d;
+        font-size: 16px;
+        font-weight: 700;
+    }
+
+    .code-button {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 15px 20px;
+        background: #2857c5;
+        color: white;
+        text-decoration: none;
+        border-radius: 11px;
+        font-weight: 600;
+        font-size: 15px;
+        transition: 0.2s;
+    }
+
+    .code-button:hover {
+        background: #1d43a1;
+        color: white;
+        transform: translateY(-1px);
+    }
+
+    .code-secondary {
+        display: block;
+        margin-top: 20px;
+        color: #2857c5;
+        text-decoration: none;
+        font-weight: 600;
+    }
+
+    .code-secondary:hover {
+        text-decoration: underline;
+    }
+
+    @media (max-width: 600px) {
+        .code-card {
+            padding: 25px 20px;
+        }
+
+        .code-title {
+            font-size: 24px;
+        }
+
+        .access-code {
+            font-size: 29px;
+            letter-spacing: 5px;
+        }
+
+        .code-rental-info {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+<div class="code-page">
+    <div class="code-card">
+
+        <div class="code-success-icon">✓</div>
+
+        <h1 class="code-title">Код доступа создан</h1>
+
+        <p class="code-subtitle">
+            Для вашей подтверждённой аренды создан персональный код доступа.
+        </p>
+
+        <div class="code-box">
+            <div class="code-label">
+                Ваш персональный код
+            </div>
+
+            <div class="access-code">{{ access_code }}</div>
+        </div>
+
+        <div class="code-warning">
+            <strong>Важно сохранить код!</strong>
+            <br>
+            Код отображается при создании. Сохраните его в надёжном месте
+            и не передавайте посторонним лицам.
+            При вводе неверного кода несколько раз доступ может быть заблокирован.
+        </div>
+
+        <div class="code-rental-info">
+
+            <div class="code-info-item">
+                <div class="code-info-label">Склад</div>
+                <div class="code-info-value">
+                    {{ rental.cell.warehouse.name }}
+                </div>
+            </div>
+
+            <div class="code-info-item">
+                <div class="code-info-label">Ячейка</div>
+                <div class="code-info-value">
+                    № {{ rental.cell.number }}
+                </div>
+            </div>
+
+            <div class="code-info-item">
+                <div class="code-info-label">Начало аренды</div>
+                <div class="code-info-value">
+                    {{ rental.start_date.strftime('%d.%m.%Y') }}
+                </div>
+            </div>
+
+            <div class="code-info-item">
+                <div class="code-info-label">Окончание аренды</div>
+                <div class="code-info-value">
+                    {{ rental.end_date.strftime('%d.%m.%Y') }}
+                </div>
+            </div>
+
+        </div>
+
+        <a href="{{ url_for('check_rental_code', rental_id=rental.id) }}"
+           class="code-button">
+            Перейти к проверке кода
+        </a>
+
+        <a href="{{ url_for('my_rentals') }}"
+           class="code-secondary">
+            ← Вернуться к моим арендам
+        </a>
+
+    </div>
+</div>
+{% endblock %}
