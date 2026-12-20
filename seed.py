@@ -79,7 +79,7 @@ PAYMENT_STATUSES = ["paid"] * 22 + ["pending"] * 2 + ["refunded"]
 SUSPICIOUS_IPS = ["203.0.113.7", "198.51.100.23", "192.0.2.99"]
 
 HISTORY_START = date(2025, 1, 1)
-LAST_APPROVED_START = date(2027, 3, 1)  # дальше подтверждённые аренды не планируем
+LAST_APPROVED_START = date(2027, 1, 15)  # дальше подтверждённые аренды не планируем
 
 
 # ----------------------------------------------------------------------
@@ -120,7 +120,7 @@ def created_before(start_date, now):
         days=random.randint(1, 20), hours=random.randint(0, 23),
         minutes=random.randint(0, 59)
     )
-    latest = now - timedelta(hours=random.randint(1, 72))
+    latest = now - timedelta(hours=random.randint(1, 24 * 30))
     return min(candidate, latest)
 
 
@@ -246,18 +246,29 @@ def seed(rentals_total, clients_total, with_audit):
 
     plans = []  # (status, cell, start, end, created_at)
 
-    # Подтверждённые: на каждой ячейке периоды НЕ пересекаются
-    cursor = {
-        c.id: HISTORY_START + timedelta(days=random.randint(0, 420)) for c in cells
-    }
-    for _ in range(n_approved):
-        cell = random.choice(cells)
-        while cursor[cell.id] > LAST_APPROVED_START:
-            cell = random.choice(cells)
+    # Подтверждённые: на каждой ячейке периоды НЕ пересекаются.
+    # Сначала для каждой ячейки строим цепочку непересекающихся периодов на весь
+    # интервал истории, затем случайно выбираем нужное количество. Подмножество
+    # непересекающихся периодов тоже не пересекается, а нагрузка по месяцам
+    # получается равномерной (без «всплесков» в последнем месяце).
+    gap_max = 25
+    while True:
+        candidates = []
+        for cell in cells:
+            cursor = HISTORY_START + timedelta(days=random.randint(0, 30))
+            while True:
+                start = cursor + timedelta(days=random.randint(0, gap_max))
+                if start > LAST_APPROVED_START:
+                    break
+                end = start + timedelta(days=random.randint(3, 45))
+                candidates.append((cell, start, end))
+                cursor = end
 
-        start = cursor[cell.id] + timedelta(days=random.randint(0, 10))
-        end = start + timedelta(days=random.randint(3, 45))
-        cursor[cell.id] = end
+        if len(candidates) >= n_approved or gap_max == 0:
+            break
+        gap_max = max(0, gap_max - 5)  # не хватает периодов: делаем промежутки короче
+
+    for cell, start, end in random.sample(candidates, min(n_approved, len(candidates))):
         plans.append(("approved", cell, start, end, created_before(start, now)))
 
     # Ожидающие: будущие даты, созданы за последние 2 недели
