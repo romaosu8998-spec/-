@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 
 {% block title %}Управление заявками{% endblock %}
@@ -203,6 +202,13 @@
             font-size: 25px;
         }
     }
+    .employee-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .employee-filter a {
+        padding: 6px 14px; border-radius: 999px; border: 1px solid #cbd5e1;
+        text-decoration: none; color: #334155; font-size: 14px;
+    }
+    .employee-filter a.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .employee-limit-note { padding: 12px 24px; color: #64748b; font-size: 13px; }
 </style>
 
 <div class="employee-page">
@@ -219,14 +225,14 @@
         <div class="employee-stat">
             <div class="employee-stat-icon">📋</div>
             <div class="employee-stat-label">Всего заявок</div>
-            <div class="employee-stat-value">{{ rentals|length }}</div>
+            <div class="employee-stat-value">{{ total_count }}</div>
         </div>
 
         <div class="employee-stat">
             <div class="employee-stat-icon">⏳</div>
             <div class="employee-stat-label">Ожидают рассмотрения</div>
             <div class="employee-stat-value">
-                {{ rentals|selectattr('status', 'equalto', 'pending')|list|length }}
+                {{ pending_count }}
             </div>
         </div>
 
@@ -234,7 +240,7 @@
             <div class="employee-stat-icon">✅</div>
             <div class="employee-stat-label">Подтверждённые заявки</div>
             <div class="employee-stat-value">
-                {{ rentals|selectattr('status', 'equalto', 'approved')|list|length }}
+                {{ approved_count }}
             </div>
         </div>
 
@@ -244,6 +250,17 @@
 
         <div class="employee-table-header">
             <h2>Список заявок</h2>
+
+            <div class="employee-filter">
+                <a href="{{ url_for('employee_rentals', status='pending') }}"
+                   class="{{ 'active' if status == 'pending' }}">Ожидают ({{ pending_count }})</a>
+                <a href="{{ url_for('employee_rentals', status='approved') }}"
+                   class="{{ 'active' if status == 'approved' }}">Подтверждённые ({{ approved_count }})</a>
+                <a href="{{ url_for('employee_rentals', status='rejected') }}"
+                   class="{{ 'active' if status == 'rejected' }}">Отклонённые ({{ rejected_count }})</a>
+                <a href="{{ url_for('employee_rentals', status='all') }}"
+                   class="{{ 'active' if status == 'all' }}">Все ({{ total_count }})</a>
+            </div>
         </div>
 
         {% if rentals %}
@@ -355,6 +372,10 @@
                 </tbody>
             </table>
         </div>
+
+{% if rentals|length >= 100 %}
+        <div class="employee-limit-note">Показаны последние 100 заявок. Уточните фильтр, чтобы увидеть остальные.</div>
+        {% endif %}
 
         {% else %}
 
