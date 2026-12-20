@@ -1,195 +1,40 @@
-
 {% extends "base.html" %}
 
 {% block title %}Личный кабинет{% endblock %}
 
 {% block content %}
-<style>
-    .dashboard-page {
-        max-width: 1150px;
-        margin: 35px auto;
-        padding: 15px;
-    }
+{% set role_names = {'client': 'Клиент', 'employee': 'Сотрудник склада', 'admin': 'Администратор'} %}
 
-    .dashboard-hero {
-        background: linear-gradient(135deg, #172b4d, #2857c5);
-        color: #ffffff;
-        border-radius: 22px;
-        padding: 38px;
-        margin-bottom: 30px;
-        box-shadow: 0 12px 35px rgba(40, 87, 197, 0.18);
-    }
+<div class="page-head">
+    <h1>{{ current_user.full_name }}</h1>
+    <p>Роль в системе: {{ role_names.get(current_user.role, current_user.role) }}. Ниже разделы, доступные для этой роли.</p>
+</div>
 
-    .dashboard-hero h1 {
-        font-size: 30px;
-        margin: 0 0 12px;
-    }
+<div class="links">
+    <a href="{{ url_for('catalog') }}" class="link-row">
+        <h3>Каталог ячеек</h3>
+        <p>Склады, размеры ячеек и стоимость аренды за сутки.</p>
+    </a>
 
-    .dashboard-hero p {
-        margin: 0;
-        color: #dce7ff;
-        font-size: 15px;
-        line-height: 1.7;
-    }
+    {% if current_user.role in ['client', 'admin'] %}
+    <a href="{{ url_for('my_rentals') }}" class="link-row">
+        <h3>Мои аренды</h3>
+        <p>Статусы заявок и коды доступа к ячейкам.</p>
+    </a>
+    {% endif %}
 
-    .dashboard-label {
-        display: inline-block;
-        padding: 7px 12px;
-        background: rgba(255,255,255,0.15);
-        border-radius: 20px;
-        font-size: 12px;
-        font-weight: 600;
-        margin-bottom: 18px;
-    }
+    {% if current_user.role in ['employee', 'admin'] %}
+    <a href="{{ url_for('employee_rentals') }}" class="link-row">
+        <h3>Заявки клиентов</h3>
+        <p>Рассмотрение заявок: подтверждение и отклонение.</p>
+    </a>
+    {% endif %}
 
-    .dashboard-section-title {
-        font-size: 22px;
-        color: #172b4d;
-        margin-bottom: 20px;
-    }
-
-    .dashboard-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 20px;
-    }
-
-    .dashboard-card {
-        display: flex;
-        flex-direction: column;
-        background: #ffffff;
-        border: 1px solid #e6ecf4;
-        border-radius: 18px;
-        padding: 25px;
-        text-decoration: none;
-        color: #172b4d;
-        box-shadow: 0 7px 25px rgba(15, 35, 65, 0.05);
-        transition: 0.2s;
-        min-height: 175px;
-    }
-
-    .dashboard-card:hover {
-        transform: translateY(-4px);
-        border-color: #b9c9e5;
-        box-shadow: 0 12px 30px rgba(15, 35, 65, 0.10);
-    }
-
-    .dashboard-card-icon {
-        width: 52px;
-        height: 52px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: #e8efff;
-        color: #2857c5;
-        border-radius: 15px;
-        font-size: 25px;
-        margin-bottom: 20px;
-    }
-
-    .dashboard-card h3 {
-        font-size: 18px;
-        margin: 0 0 10px;
-    }
-
-    .dashboard-card p {
-        font-size: 14px;
-        line-height: 1.6;
-        color: #77849a;
-        margin: 0 0 20px;
-    }
-
-    .dashboard-card-link {
-        margin-top: auto;
-        font-size: 14px;
-        font-weight: 700;
-        color: #2857c5;
-    }
-
-    @media (max-width: 850px) {
-        .dashboard-grid {
-            grid-template-columns: repeat(2, 1fr);
-        }
-    }
-
-    @media (max-width: 550px) {
-        .dashboard-grid {
-            grid-template-columns: 1fr;
-        }
-
-        .dashboard-hero {
-            padding: 28px 22px;
-        }
-
-        .dashboard-hero h1 {
-            font-size: 25px;
-        }
-    }
-</style>
-
-<div class="dashboard-page">
-
-    <div class="dashboard-hero">
-        <span class="dashboard-label">
-            Личный кабинет · {{ current_user.role }}
-        </span>
-
-        <h1>Добро пожаловать!</h1>
-
-        <p>
-            Здесь вы можете управлять арендой складских ячеек,
-            просматривать информацию и пользоваться возможностями
-            системы в соответствии с вашей ролью.
-        </p>
-    </div>
-
-    <h2 class="dashboard-section-title">Доступные разделы</h2>
-
-    <div class="dashboard-grid">
-
-        <a href="{{ url_for('catalog') }}" class="dashboard-card">
-            <div class="dashboard-card-icon">📦</div>
-            <h3>Каталог складов</h3>
-            <p>
-                Просмотр складов, ячеек, размеров и стоимости аренды.
-            </p>
-            <span class="dashboard-card-link">Перейти в каталог →</span>
-        </a>
-
-        {% if current_user.role in ['client', 'admin'] %}
-        <a href="{{ url_for('my_rentals') }}" class="dashboard-card">
-            <div class="dashboard-card-icon">📋</div>
-            <h3>Мои аренды</h3>
-            <p>
-                Просмотр заявок, статусов аренды и управление кодами доступа.
-            </p>
-            <span class="dashboard-card-link">Мои заявки →</span>
-        </a>
-        {% endif %}
-
-        {% if current_user.role in ['employee', 'admin'] %}
-        <a href="{{ url_for('employee_rentals') }}" class="dashboard-card">
-            <div class="dashboard-card-icon">🗂️</div>
-            <h3>Управление заявками</h3>
-            <p>
-                Рассмотрение заявок клиентов, подтверждение и отклонение аренды.
-            </p>
-            <span class="dashboard-card-link">Открыть заявки →</span>
-        </a>
-        {% endif %}
-
-        {% if current_user.role == 'admin' %}
-        <a href="{{ url_for('audit_logs') }}" class="dashboard-card">
-            <div class="dashboard-card-icon">🛡️</div>
-            <h3>Журнал аудита</h3>
-            <p>
-                Контроль действий пользователей и событий безопасности.
-            </p>
-            <span class="dashboard-card-link">Открыть журнал →</span>
-        </a>
-        {% endif %}
-
-    </div>
-
+    {% if current_user.role == 'admin' %}
+    <a href="{{ url_for('audit_logs') }}" class="link-row">
+        <h3>Журнал аудита</h3>
+        <p>Действия пользователей и события безопасности.</p>
+    </a>
+    {% endif %}
 </div>
 {% endblock %}

@@ -1,459 +1,86 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>{% block title %}Система аренды складских ячеек{% endblock %}</title>
-
-    <style>
-        /* Основные настройки */
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            font-family: "Segoe UI", Arial, sans-serif;
-            background: #f1f5f9;
-            color: #1e293b;
-            line-height: 1.6;
-        }
-
-        a {
-            color: #2563eb;
-            text-decoration: none;
-            transition: 0.2s;
-        }
-
-        a:hover {
-            color: #1d4ed8;
-        }
-
-        /* Верхняя панель */
-        .navbar {
-            background: #0f172a;
-            color: white;
-            padding: 15px 25px;
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
-        }
-
-        .navbar-container {
-            max-width: 1200px;
-            margin: 0 auto;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 20px;
-            flex-wrap: wrap;
-        }
-
-        .brand {
-            color: white;
-            font-size: 20px;
-            font-weight: 700;
-            white-space: nowrap;
-        }
-
-        .brand:hover {
-            color: #93c5fd;
-        }
-
-        .nav-links {
-            display: flex;
-            align-items: center;
-            gap: 18px;
-            flex-wrap: wrap;
-        }
-
-        .nav-links a {
-            color: #cbd5e1;
-            font-size: 14px;
-            font-weight: 500;
-        }
-
-        .nav-links a:hover {
-            color: white;
-        }
-
-        .nav-user {
-            color: #94a3b8;
-            font-size: 13px;
-        }
-
-        /* Основной контент */
-        .container {
-            max-width: 1200px;
-            margin: 35px auto;
-            padding: 0 20px;
-        }
-
-        .content {
-            background: white;
-            padding: 30px;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(15, 23, 42, 0.06);
-            min-height: 300px;
-        }
-
-        h1 {
-            margin-top: 0;
-            margin-bottom: 25px;
-            color: #0f172a;
-            font-size: 28px;
-        }
-
-        h2 {
-            color: #1e293b;
-            margin-top: 25px;
-        }
-
-        h3 {
-            color: #334155;
-        }
-
-        p {
-            margin: 12px 0;
-        }
-
-        /* Кнопки */
-        button,
-        .btn {
-            display: inline-block;
-            background: #2563eb;
-            color: white;
-            border: none;
-            border-radius: 7px;
-            padding: 10px 18px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: 0.2s;
-            font-family: inherit;
-        }
-
-        button:hover,
-        .btn:hover {
-            background: #1d4ed8;
-            color: white;
-            transform: translateY(-1px);
-        }
-
-        .btn-secondary {
-            background: #475569;
-        }
-
-        .btn-secondary:hover {
-            background: #334155;
-        }
-
-        .btn-success {
-            background: #15803d;
-        }
-
-        .btn-success:hover {
-            background: #166534;
-        }
-
-        .btn-danger {
-            background: #dc2626;
-        }
-
-        .btn-danger:hover {
-            background: #b91c1c;
-        }
-
-        /* Формы */
-        form {
-            margin: 20px 0;
-        }
-
-        label {
-            display: block;
-            margin-bottom: 6px;
-            font-weight: 600;
-            color: #334155;
-        }
-
-        input,
-        select,
-        textarea {
-            width: 100%;
-            max-width: 500px;
-            padding: 11px 13px;
-            margin-bottom: 16px;
-            border: 1px solid #cbd5e1;
-            border-radius: 7px;
-            background: white;
-            color: #1e293b;
-            font-size: 15px;
-            font-family: inherit;
-        }
-
-        input:focus,
-        select:focus,
-        textarea:focus {
-            outline: none;
-            border-color: #2563eb;
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-        }
-
-        input[type="checkbox"] {
-            width: auto;
-            margin-right: 8px;
-        }
-
-        form button {
-            margin-top: 5px;
-        }
-
-        /* Таблицы */
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 20px 0;
-            font-size: 14px;
-        }
-
-        th {
-            background: #f1f5f9;
-            color: #334155;
-            font-weight: 700;
-            text-align: left;
-        }
-
-        th,
-        td {
-            padding: 13px 15px;
-            border-bottom: 1px solid #e2e8f0;
-        }
-
-        tr:hover td {
-            background: #f8fafc;
-        }
-
-        /* Уведомления Flask flash */
-        .flash-container {
-            margin-bottom: 20px;
-        }
-
-        .flash {
-            padding: 13px 16px;
-            margin-bottom: 12px;
-            border-radius: 8px;
-            font-size: 14px;
-            border: 1px solid transparent;
-        }
-
-        .flash.success {
-            background: #dcfce7;
-            color: #166534;
-            border-color: #bbf7d0;
-        }
-
-        .flash.error,
-        .flash.danger {
-            background: #fee2e2;
-            color: #991b1b;
-            border-color: #fecaca;
-        }
-
-        .flash.warning {
-            background: #fef3c7;
-            color: #92400e;
-            border-color: #fde68a;
-        }
-
-        .flash.info,
-        .flash.message {
-            background: #dbeafe;
-            color: #1e40af;
-            border-color: #bfdbfe;
-        }
-
-        /* Информационные блоки */
-        .info-box {
-            padding: 18px;
-            margin: 20px 0;
-            background: #eff6ff;
-            border-left: 4px solid #2563eb;
-            border-radius: 6px;
-        }
-
-        .success-box {
-            padding: 18px;
-            margin: 20px 0;
-            background: #dcfce7;
-            border-left: 4px solid #16a34a;
-            border-radius: 6px;
-        }
-
-        .warning-box {
-            padding: 18px;
-            margin: 20px 0;
-            background: #fef3c7;
-            border-left: 4px solid #d97706;
-            border-radius: 6px;
-        }
-
-        /* Статусы */
-        .status {
-            display: inline-block;
-            padding: 4px 10px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 700;
-        }
-
-        .status-pending {
-            background: #fef3c7;
-            color: #92400e;
-        }
-
-        .status-approved {
-            background: #dcfce7;
-            color: #166534;
-        }
-
-        .status-rejected {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-
-        /* Подвал */
-        .footer {
-            text-align: center;
-            color: #64748b;
-            font-size: 13px;
-            padding: 25px 15px;
-            margin-top: 35px;
-        }
-
-        /* Адаптация для мобильных устройств */
-        @media (max-width: 768px) {
-            .navbar {
-                padding: 15px;
-            }
-
-            .navbar-container {
-                flex-direction: column;
-                align-items: flex-start;
-            }
-
-            .nav-links {
-                gap: 12px;
-            }
-
-            .container {
-                margin: 20px auto;
-                padding: 0 12px;
-            }
-
-            .content {
-                padding: 20px 15px;
-            }
-
-            h1 {
-                font-size: 23px;
-            }
-
-            table {
-                display: block;
-                overflow-x: auto;
-                white-space: nowrap;
-            }
-
-            button,
-            .btn {
-                margin-bottom: 5px;
-            }
-        }
-    </style>
+    <title>{% block title %}Складские ячейки{% endblock %} — аренда складских ячеек</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
-
 <body>
+    {% set ep = request.endpoint or '' %}
 
-    <!-- Верхнее меню -->
-    <header class="navbar">
-        <div class="navbar-container">
+    <a class="skip-link" href="#content">Перейти к содержимому</a>
 
+    <header class="topbar">
+        <div class="wrap">
             <a href="{{ url_for('catalog') }}" class="brand">
-                🏢 Складские ячейки
+                <svg viewBox="0 0 28 28" aria-hidden="true">
+                    <rect width="28" height="28" fill="#F2B300"/>
+                    <path d="M3 3h10v10H3zM15 3h10v10H15zM3 15h10v10H3zM15 15h10v10H15z"
+                          fill="none" stroke="#1B2328" stroke-width="2"/>
+                </svg>
+                Складские ячейки
             </a>
 
-            <nav class="nav-links">
-
-                <a href="{{ url_for('catalog') }}">Каталог</a>
+            <nav class="nav" aria-label="Основная навигация">
+                <a href="{{ url_for('catalog') }}"
+                   class="{{ 'is-active' if ep == 'catalog' }}">Каталог</a>
 
                 {% if current_user.is_authenticated %}
-
-                    <a href="{{ url_for('dashboard') }}">Личный кабинет</a>
+                    <a href="{{ url_for('dashboard') }}"
+                       class="{{ 'is-active' if ep == 'dashboard' }}">Личный кабинет</a>
 
                     {% if current_user.role in ['client', 'admin'] %}
-                        <a href="{{ url_for('my_rentals') }}">Мои аренды</a>
+                        <a href="{{ url_for('my_rentals') }}"
+                           class="{{ 'is-active' if ep in ['my_rentals', 'check_rental_code', 'generate_rental_code', 'rent_cell'] }}">Мои аренды</a>
                     {% endif %}
 
                     {% if current_user.role in ['employee', 'admin'] %}
-                        <a href="{{ url_for('employee_rentals') }}">Заявки</a>
+                        <a href="{{ url_for('employee_rentals') }}"
+                           class="{{ 'is-active' if ep == 'employee_rentals' }}">Заявки</a>
                     {% endif %}
 
                     {% if current_user.role == 'admin' %}
-                        <a href="{{ url_for('audit_logs') }}">Журнал аудита</a>
+                        <a href="{{ url_for('audit_logs') }}"
+                           class="{{ 'is-active' if ep == 'audit_logs' }}">Журнал аудита</a>
                     {% endif %}
 
-                    <span class="nav-user">
-                        {{ current_user.email }}
-                    </span>
+                    <span class="nav-user">{{ current_user.email }}</span>
 
-                    <form action="{{ url_for('auth.logout') }}" method="POST" style="margin: 0;">
+                    <form action="{{ url_for('auth.logout') }}" method="POST">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        
-                        <button type="submit" class="btn-danger" style="margin: 0;">
-                            Выйти
-                        </button>
+                        <button type="submit" class="btn btn-light btn-sm">Выйти</button>
                     </form>
-
                 {% else %}
-
-                    <a href="{{ url_for('auth.login') }}">Войти</a>
-                    <a href="{{ url_for('auth.register') }}">Регистрация</a>
-
+                    <a href="{{ url_for('auth.login') }}"
+                       class="{{ 'is-active' if ep == 'auth.login' }}">Войти</a>
+                    <a href="{{ url_for('auth.register') }}"
+                       class="{{ 'is-active' if ep == 'auth.register' }}">Регистрация</a>
                 {% endif %}
-
             </nav>
         </div>
     </header>
 
-    <!-- Основная область -->
-    <main class="container">
-        <div class="content">
+    <main id="content" class="wrap page">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flashes" role="status">
+                    {% for category, message in messages %}
+                        <div class="flash {{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
 
-            <!-- Flash-сообщения -->
-            <div class="flash-container">
-                {% with messages = get_flashed_messages(with_categories=true) %}
-                    {% if messages %}
-                        {% for category, message in messages %}
-                            <div class="flash {{ category }}">
-                                {{ message }}
-                            </div>
-                        {% endfor %}
-                    {% endif %}
-                {% endwith %}
-            </div>
-
-            {% block content %}
-            {% endblock %}
-
-        </div>
+        {% block content %}{% endblock %}
     </main>
 
-    <!-- Подвал -->
     <footer class="footer">
-        Система безопасной аренды складских ячеек
-        <br>
-        Информационная система с разграничением прав доступа
+        <div class="wrap">
+            Система защищённой аренды складских ячеек. Доступ к разделам зависит от роли пользователя.
+        </div>
     </footer>
 
+    {% block scripts %}{% endblock %}
 </body>
 </html>

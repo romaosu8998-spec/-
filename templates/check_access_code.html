@@ -1,66 +1,41 @@
-
-
-```html
 {% extends "base.html" %}
 
 {% block title %}Проверка кода доступа{% endblock %}
 
 {% block content %}
-<div class="container">
-    <div class="auth-wrapper">
-        <div class="card auth-card">
-            <div class="auth-icon">🔐</div>
+<div class="centered">
+    <section class="panel">
+        <div class="mark mark-key" aria-hidden="true">#</div>
+        <h1>Проверка кода доступа</h1>
+        <p class="muted" style="margin-top:8px">Введите 8-значный код, полученный для этой аренды.</p>
 
-            <h1>Проверка кода доступа</h1>
+        <dl class="facts">
+            <div><dt>Аренда</dt><dd>№{{ rental.id }}</dd></div>
+            <div><dt>Склад</dt><dd>{{ rental.cell.warehouse.name }}</dd></div>
+            <div><dt>Ячейка</dt><dd>{{ rental.cell.number }}</dd></div>
+            <div><dt>Период</dt><dd class="num">{{ rental.start_date.strftime('%d.%m.%Y') }} — {{ rental.end_date.strftime('%d.%m.%Y') }}</dd></div>
+        </dl>
 
-            <p class="text-muted">
-                Введите код доступа, полученный для вашей аренды.
-            </p>
+        {% if error %}
+            <div class="form-error" role="alert">{{ error }}</div>
+        {% endif %}
 
-            <div class="rental-info">
-                <p>
-                    <strong>Аренда №</strong> {{ rental.id }}
-                </p>
-                <p>
-                    <strong>Склад:</strong> {{ rental.cell.warehouse.name }}
-                </p>
-                <p>
-                    <strong>Ячейка:</strong> №{{ rental.cell.number }}
-                </p>
-                <p>
-                    <strong>Период аренды:</strong>
-                    {{ rental.start_date }} — {{ rental.end_date }}
-                </p>
+        <form method="POST">
+            {{ form.hidden_tag() }}
+
+            <div class="field">
+                {{ form.access_code.label }}
+                {{ form.access_code(class="input code-input", inputmode="numeric", maxlength="8",
+                                    autocomplete="off", placeholder="00000000") }}
+                {% for e in form.access_code.errors %}
+                    <p class="field-error">{{ e }}</p>
+                {% endfor %}
             </div>
 
-            <form method="POST">
-                {{ form.hidden_tag() }}
+            {{ form.submit(class="btn btn-block") }}
+        </form>
 
-                <div class="form-group">
-                    {{ form.access_code.label }}
-
-                    {{ form.access_code(
-                        class="form-control",
-                        placeholder="Введите код доступа",
-                        autocomplete="off"
-                    ) }}
-
-                    {% for error in form.access_code.errors %}
-                        <span class="form-error">{{ error }}</span>
-                    {% endfor %}
-                </div>
-
-                {{ form.submit(class="btn btn-primary btn-block") }}
-            </form>
-
-            <div class="auth-footer">
-                <a href="{{ url_for('my_rentals') }}">
-                    Вернуться к моим арендам
-                </a>
-            </div>
-        </div>
-    </div>
+        <p class="back"><a href="{{ url_for('my_rentals') }}">Вернуться к моим арендам</a></p>
+    </section>
 </div>
 {% endblock %}
-```
-

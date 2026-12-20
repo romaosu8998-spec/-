@@ -1,52 +1,25 @@
-
-
-```html
 {% extends "base.html" %}
 
 {% block title %}Доступ подтверждён{% endblock %}
 
 {% block content %}
-<div class="container">
-    <div class="auth-wrapper">
-        <div class="card access-granted-card">
-            <div class="success-icon">✓</div>
+<div class="centered">
+    <section class="panel">
+        <div class="mark mark-ok" aria-hidden="true">✓</div>
+        <h1>Доступ подтверждён</h1>
+        <p class="muted" style="margin-top:8px">Код доступа верный. Данные аренды подтверждены системой.</p>
 
-            <h1>Доступ подтверждён</h1>
+        <dl class="facts">
+            <div><dt>Аренда</dt><dd>№{{ rental.id }}</dd></div>
+            <div><dt>Склад</dt><dd>{{ rental.cell.warehouse.name }}</dd></div>
+            <div><dt>Ячейка</dt><dd>{{ rental.cell.number }}</dd></div>
+            <div><dt>Период</dt><dd class="num">{{ rental.start_date.strftime('%d.%m.%Y') }} — {{ rental.end_date.strftime('%d.%m.%Y') }}</dd></div>
+        </dl>
 
-            <p class="success-message">
-                Код доступа успешно проверен.
-            </p>
-
-            <p class="text-muted">
-                Данные аренды подтверждены системой.
-            </p>
-
-            <div class="rental-info">
-                <p>
-                    <strong>Аренда №</strong> {{ rental.id }}
-                </p>
-                <p>
-                    <strong>Склад:</strong> {{ rental.cell.warehouse.name }}
-                </p>
-                <p>
-                    <strong>Ячейка:</strong> №{{ rental.cell.number }}
-                </p>
-                <p>
-                    <strong>Период аренды:</strong>
-                    {{ rental.start_date }} — {{ rental.end_date }}
-                </p>
-            </div>
-
-            <a href="{{ url_for('my_rentals') }}" class="btn btn-primary btn-block">
-                Перейти к моим арендам
-            </a>
-
-            <a href="{{ url_for('catalog') }}" class="btn btn-secondary btn-block">
-                Вернуться в каталог
-            </a>
+        <div class="stack">
+            <a href="{{ url_for('my_rentals') }}" class="btn btn-block">Перейти к моим арендам</a>
+            <a href="{{ url_for('catalog') }}" class="btn btn-secondary btn-block">Вернуться в каталог</a>
         </div>
-    </div>
+    </section>
 </div>
 {% endblock %}
-```
-

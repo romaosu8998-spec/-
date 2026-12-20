@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% set titles = {
+    400: 'Запрос не выполнен',
+    403: 'Доступ запрещён',
+    404: 'Страница не найдена',
+    409: 'Действие невозможно'
+} %}
+
+{% block title %}{{ titles.get(status, 'Ошибка') }}{% endblock %}
+
+{% block content %}
+<div class="error-page">
+    <div class="error-code">{{ status }}</div>
+    <h1>{{ titles.get(status, 'Ошибка') }}</h1>
+    <p>{{ message }}</p>
+
+    <div class="stack" style="max-width:320px;margin-top:24px">
+        {% if current_user.is_authenticated %}
+            <a href="{{ url_for('dashboard') }}" class="btn">В личный кабинет</a>
+        {% else %}
+            <a href="{{ url_for('auth.login') }}" class="btn">Войти</a>
+        {% endif %}
+        <a href="{{ url_for('catalog') }}" class="btn btn-secondary">В каталог</a>
+    </div>
+</div>
+{% endblock %}

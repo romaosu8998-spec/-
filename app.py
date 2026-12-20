@@ -35,6 +35,10 @@ def create_app():
     def load_user(user_id):
         return db.session.get(User, int(user_id))
 
+    def error_page(message, status):
+        """Единая страница ошибки вместо голого текста."""
+        return render_template("error.html", status=status, message=message), status
+
     # ------------------------------------------------------------------
     # Коды доступа
     # ------------------------------------------------------------------
@@ -73,7 +77,7 @@ def create_app():
             f"Попытка доступа к чужой заявке №{rental.id}: {request.method} {request.path}"
         )
         db.session.commit()
-        return "Доступ запрещён", 403
+        return error_page("Доступ запрещён", 403)
 
     # ------------------------------------------------------------------
     # Журналирование отказов в доступе (401 / 403)
@@ -91,7 +95,11 @@ def create_app():
         except Exception:
             db.session.rollback()
 
-        return f"Доступ запрещён ({error.code})", error.code
+        return error_page("У вашей роли нет доступа к этому разделу.", error.code)
+
+    @app.errorhandler(404)
+    def not_found(error):
+        return error_page("Такой страницы нет. Проверьте адрес или вернитесь в каталог.", 404)
 
     app.register_blueprint(auth)
 
@@ -163,7 +171,7 @@ def create_app():
         cell = db.session.get(Cell, cell_id)
 
         if cell is None or not cell.is_available:
-            return "Ячейка недоступна", 404
+            return error_page("Ячейка недоступна", 404)
 
         form = RentalForm()
 
@@ -263,10 +271,10 @@ def create_app():
         rental = db.session.get(Rental, rental_id)
 
         if rental is None:
-            return "Заявка не найдена", 404
+            return error_page("Заявка не найдена", 404)
 
         if rental.status != "pending":
-            return "Эта заявка уже обработана", 400
+            return error_page("Эта заявка уже обработана", 400)
 
         # Проверяем пересечение с другими подтверждёнными арендами
         conflict = Rental.query.filter(
@@ -304,10 +312,10 @@ def create_app():
         rental = db.session.get(Rental, rental_id)
 
         if rental is None:
-            return "Заявка не найдена", 404
+            return error_page("Заявка не найдена", 404)
 
         if rental.status != "pending":
-            return "Эта заявка уже обработана", 400
+            return error_page("Эта заявка уже обработана", 400)
 
         rental.status = "rejected"
 
@@ -328,31 +336,19 @@ def create_app():
     @login_required
     @role_required("client", "admin")
     def client_area():
-        return """
-        <h1>Кабинет клиента</h1>
-        <p>Доступ разрешён клиентам.</p>
-        <a href="/dashboard">Вернуться в личный кабинет</a>
-        """
+        return render_template("role_page.html", title="Кабинет клиента", text="Доступ разрешён клиентам.")
 
     @app.route("/employee-panel")
     @login_required
     @role_required("employee", "admin")
     def employee_panel():
-        return """
-        <h1>Панель сотрудника</h1>
-        <p>Доступ разрешён сотрудникам.</p>
-        <a href="/dashboard">Вернуться в личный кабинет</a>
-        """
+        return render_template("role_page.html", title="Панель сотрудника", text="Доступ разрешён сотрудникам.")
 
     @app.route("/admin-panel")
     @login_required
     @role_required("admin")
     def admin_panel():
-        return """
-        <h1>Панель администратора</h1>
-        <p>Полный доступ к системе.</p>
-        <a href="/dashboard">Вернуться в личный кабинет</a>
-        """
+        return render_template("role_page.html", title="Панель администратора", text="Полный доступ к системе.")
 
     @app.route("/admin/audit")
     @login_required
@@ -392,20 +388,20 @@ def create_app():
         rental = db.session.get(Rental, rental_id)
 
         if rental is None:
-            return "Заявка не найдена", 404
+            return error_page("Заявка не найдена", 404)
 
         if rental.user_id != current_user.id:
             return forbid_foreign_rental(rental)
 
         if rental.status != "approved":
-            return "Аренда ещё не подтверждена", 400
+            return error_page("Аренда ещё не подтверждена", 400)
 
         existing_code = AccessCode.query.filter_by(
             rental_id=rental.id
         ).first()
 
         if existing_code:
-            return "Код доступа уже был создан", 400
+            return error_page("Код доступа уже был создан", 400)
 
         code = generate_access_code()
 
@@ -434,7 +430,7 @@ def create_app():
         except IntegrityError:
             # Двойной клик / параллельный запрос: unique(rental_id) не даст создать второй код
             db.session.rollback()
-            return "Код доступа уже был создан", 400
+            return error_page("Код доступа уже был создан", 400)
 
         return render_template(
             "access_code_created.html",
@@ -452,7 +448,7 @@ def create_app():
         rental = db.session.get(Rental, rental_id)
 
         if rental is None:
-            return "Заявка не найдена", 404
+            return error_page("Заявка не найдена", 404)
 
         if rental.user_id != current_user.id:
             return forbid_foreign_rental(rental)
@@ -462,10 +458,10 @@ def create_app():
         ).first()
 
         if access_code is None:
-            return "Код доступа не создан", 404
+            return error_page("Код доступа не создан", 404)
 
         if access_code.is_blocked:
-            return "Код доступа заблокирован", 403
+            return error_page("Код доступа заблокирован", 403)
 
         today = date.today()
 
@@ -475,7 +471,7 @@ def create_app():
                 f"Попытка доступа до начала аренды №{rental.id}"
             )
             db.session.commit()
-            return "Срок аренды ещё не начался", 403
+            return error_page("Срок аренды ещё не начался", 403)
 
         if today > rental.end_date:
             add_audit_log(
@@ -483,10 +479,10 @@ def create_app():
                 f"Попытка доступа после окончания аренды №{rental.id}"
             )
             db.session.commit()
-            return "Срок аренды завершён", 403
+            return error_page("Срок аренды завершён", 403)
 
         if datetime.now() > access_code.expires_at:
-            return "Срок действия кода истёк", 403
+            return error_page("Срок действия кода истёк", 403)
 
         form = AccessCodeForm()
 
@@ -523,7 +519,7 @@ def create_app():
             db.session.commit()
 
             if access_code.is_blocked:
-                return "Код заблокирован после 5 неправильных попыток", 403
+                return error_page("Код заблокирован после 5 неправильных попыток", 403)
 
             return render_template(
                 "check_access_code.html",
