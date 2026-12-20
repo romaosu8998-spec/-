@@ -1,10 +1,9 @@
 from datetime import datetime
-from werkzeug.security import generate_password_hash, check_password_hash
-from extensions import db
+from werkzeug.security import check_password_hash
+from extensions import db, bcrypt
 from flask_login import UserMixin
 from crypto_utils import encrypt_data, decrypt_data
 from sqlalchemy.types import TypeDecorator, String
-from cryptography.fernet import InvalidToken
 
 class EncryptedString(TypeDecorator):
     impl = String
@@ -20,11 +19,7 @@ class EncryptedString(TypeDecorator):
         if value is None:
             return None
 
-        try:
-            return decrypt_data(value)
-        except InvalidToken:
-            # Поддержка старых записей, которые ещё не зашифрованы
-            return value
+        return decrypt_data(value)
 
 class User(UserMixin, db.Model):
     __tablename__ = "users"
@@ -61,10 +56,32 @@ class User(UserMixin, db.Model):
     )
 
     def set_password(self, password):
-        self.password_hash = generate_password_hash(password)
+        # Bcrypt: хеш со встроенной солью и параметром сложности (cost factor)
+        self.password_hash = bcrypt.generate_password_hash(password).decode("utf-8")
 
     def check_password(self, password):
+        # Новый формат: bcrypt ($2b$...)
+        if self.password_hash.startswith("$2"):
+            try:
+                return bcrypt.check_password_hash(self.password_hash, password)
+            except ValueError:
+                # пароль длиннее 72 байт
+                return False
+
+        # Старый формат (Werkzeug): оставлен, чтобы существующие пользователи
+        # могли войти; при входе хеш автоматически заменяется на bcrypt.
         return check_password_hash(self.password_hash, password)
+
+    def upgrade_hash_if_needed(self, password):
+        """Заменяет старый хеш Werkzeug на bcrypt. Вызывать только после успешной проверки пароля."""
+        if self.password_hash.startswith("$2"):
+            return False
+
+        if len(password.encode("utf-8")) > 72:
+            return False  # bcrypt не умеет хешировать такие пароли
+
+        self.set_password(password)
+        return True
 
 class Warehouse(db.Model):
     __tablename__ = "warehouses"

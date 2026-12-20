@@ -1,29 +1,33 @@
-from flask import Flask, redirect, url_for, render_template, request
-from flask import abort
-
-from flask_login import login_required, current_user
-from flask_wtf.csrf import CSRFProtect
-
-from config import Config
-from extensions import db, login_manager
-from decorators import role_required
-
-import models
-from models import User, Warehouse, Cell, Rental, AuditLog, AccessCode
-from auth import auth
-from forms import RentalForm
-import secrets
 import hashlib
 import hmac
+import os
+import secrets
 from datetime import datetime, time, date
 from zoneinfo import ZoneInfo
+
+from flask import Flask, redirect, url_for, render_template, request, flash
+from flask_login import login_required, current_user
+from flask_wtf.csrf import CSRFProtect
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
+
+from audit import add_audit_log
+from auth import auth
+from config import Config
+from decorators import role_required
+from extensions import db, login_manager, bcrypt
+from forms import RentalForm, AccessCodeForm
+from models import User, Warehouse, Cell, Rental, AuditLog, AccessCode
+
+PBKDF2_ITERATIONS = 200_000
+
 
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
 
     db.init_app(app)
-
+    bcrypt.init_app(app)
     login_manager.init_app(app)
     CSRFProtect(app)
 
@@ -31,15 +35,9 @@ def create_app():
     def load_user(user_id):
         return db.session.get(User, int(user_id))
 
-    def add_audit_log(action, details):
-        log = AuditLog(
-            user_id=current_user.id if current_user.is_authenticated else None,
-            action=action,
-            details=details,
-            ip_address=request.remote_addr
-        )
-
-        db.session.add(log)
+    # ------------------------------------------------------------------
+    # Коды доступа
+    # ------------------------------------------------------------------
 
     def generate_access_code():
         return f"{secrets.randbelow(100_000_000):08d}"
@@ -51,7 +49,7 @@ def create_app():
             "sha256",
             code.encode("utf-8"),
             salt,
-            200_000
+            PBKDF2_ITERATIONS
         )
 
         return salt.hex() + ":" + derived_key.hex()
@@ -59,23 +57,47 @@ def create_app():
     def verify_access_code(code, stored_hash):
         salt_hex, hash_hex = stored_hash.split(":")
 
-        salt = bytes.fromhex(salt_hex)
-
         derived_key = hashlib.pbkdf2_hmac(
             "sha256",
             code.encode("utf-8"),
-            salt,
-            200_000
+            bytes.fromhex(salt_hex),
+            PBKDF2_ITERATIONS
         )
 
-        return hmac.compare_digest(
-            derived_key.hex(),
-            hash_hex
-        )
+        return hmac.compare_digest(derived_key.hex(), hash_hex)
 
-        db.session.add(log)
+    def forbid_foreign_rental(rental):
+        """Попытка работать с чужой заявкой (подмена ID в URL) — фиксируем в аудите."""
+        add_audit_log(
+            "access_denied",
+            f"Попытка доступа к чужой заявке №{rental.id}: {request.method} {request.path}"
+        )
+        db.session.commit()
+        return "Доступ запрещён", 403
+
+    # ------------------------------------------------------------------
+    # Журналирование отказов в доступе (401 / 403)
+    # ------------------------------------------------------------------
+
+    @app.errorhandler(401)
+    @app.errorhandler(403)
+    def access_denied(error):
+        try:
+            add_audit_log(
+                "access_denied",
+                f"Отказ {error.code}: {request.method} {request.path}"
+            )
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+
+        return f"Доступ запрещён ({error.code})", error.code
 
     app.register_blueprint(auth)
+
+    # ------------------------------------------------------------------
+    # Общие страницы
+    # ------------------------------------------------------------------
 
     @app.route("/")
     def index():
@@ -88,7 +110,7 @@ def create_app():
     @login_required
     def dashboard():
         return render_template("dashboard.html")
-    
+
     @app.route("/catalog")
     def catalog():
         size = request.args.get("size", "").strip()
@@ -130,6 +152,10 @@ def create_app():
             max_price=max_price
         )
 
+    # ------------------------------------------------------------------
+    # Клиент: заявки
+    # ------------------------------------------------------------------
+
     @app.route("/rent/<int:cell_id>", methods=["GET", "POST"])
     @login_required
     @role_required("client", "admin")
@@ -155,11 +181,8 @@ def create_app():
             )
 
             db.session.add(rental)
+            db.session.flush()  # получаем rental.id для записи в журнал
 
-            db.session.flush()
-
-            print("DEBUG RENTAL ID:", rental.id)
-            
             add_audit_log(
                 "rental_created",
                 f"Создана заявка №{rental.id} на ячейку {cell.number}"
@@ -191,19 +214,46 @@ def create_app():
             rentals=rentals
         )
 
+    # ------------------------------------------------------------------
+    # Сотрудник: обработка заявок
+    # ------------------------------------------------------------------
+
     @app.route("/employee/rentals")
     @login_required
     @role_required("employee", "admin")
     def employee_rentals():
+        # По умолчанию показываем только заявки, ожидающие рассмотрения
+        status = request.args.get("status", "pending")
+
+        query = Rental.query
+
+        if status in ("pending", "approved", "rejected"):
+            query = query.filter(Rental.status == status)
+        else:
+            status = "all"
+
+        # Счётчики считаем в БД, а не по выводимому списку
+        counts = dict(
+            db.session.query(Rental.status, func.count(Rental.id))
+            .group_by(Rental.status)
+            .all()
+        )
+
         rentals = (
-            Rental.query
+            query
             .order_by(Rental.created_at.desc())
+            .limit(100)
             .all()
         )
 
         return render_template(
             "employee_rentals.html",
-            rentals=rentals
+            rentals=rentals,
+            status=status,
+            total_count=sum(counts.values()),
+            pending_count=counts.get("pending", 0),
+            approved_count=counts.get("approved", 0),
+            rejected_count=counts.get("rejected", 0),
         )
 
     @app.route("/employee/rental/<int:rental_id>/approve", methods=["POST"])
@@ -228,7 +278,13 @@ def create_app():
         ).first()
 
         if conflict:
-            return "На этот период ячейка уже арендована", 409
+            flash(
+                f"Заявку №{rental.id} подтвердить нельзя: на этот период ячейка "
+                f"уже арендована по заявке №{conflict.id} "
+                f"({conflict.start_date} — {conflict.end_date}).",
+                "danger"
+            )
+            return redirect(url_for("employee_rentals"))
 
         rental.status = "approved"
 
@@ -258,11 +314,15 @@ def create_app():
         add_audit_log(
             "rental_rejected",
             f"Сотрудник {current_user.email} отклонил заявку №{rental.id}"
-        )    
+        )
 
         db.session.commit()
 
         return redirect(url_for("employee_rentals"))
+
+    # ------------------------------------------------------------------
+    # Служебные страницы для проверки разграничения ролей
+    # ------------------------------------------------------------------
 
     @app.route("/client-area")
     @login_required
@@ -318,6 +378,10 @@ def create_app():
             logs=logs
         )
 
+    # ------------------------------------------------------------------
+    # Клиент: код доступа
+    # ------------------------------------------------------------------
+
     @app.route(
         "/my-rentals/<int:rental_id>/generate-code",
         methods=["POST"]
@@ -331,7 +395,7 @@ def create_app():
             return "Заявка не найдена", 404
 
         if rental.user_id != current_user.id:
-            return "Доступ запрещён", 403
+            return forbid_foreign_rental(rental)
 
         if rental.status != "approved":
             return "Аренда ещё не подтверждена", 400
@@ -365,11 +429,16 @@ def create_app():
             f"Создан код доступа для заявки №{rental.id}"
         )
 
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            # Двойной клик / параллельный запрос: unique(rental_id) не даст создать второй код
+            db.session.rollback()
+            return "Код доступа уже был создан", 400
 
         return render_template(
             "access_code_created.html",
-            code=code,
+            access_code=code,  # имя переменной должно совпадать с шаблоном
             rental=rental
         )
 
@@ -386,7 +455,7 @@ def create_app():
             return "Заявка не найдена", 404
 
         if rental.user_id != current_user.id:
-            return "Доступ запрещён", 403
+            return forbid_foreign_rental(rental)
 
         access_code = AccessCode.query.filter_by(
             rental_id=rental.id
@@ -419,13 +488,12 @@ def create_app():
         if datetime.now() > access_code.expires_at:
             return "Срок действия кода истёк", 403
 
-        if request.method == "POST":
-            entered_code = request.form.get("code", "").strip()
+        form = AccessCodeForm()
 
-            if verify_access_code(
-                entered_code,
-                access_code.code_hash
-            ):
+        if form.validate_on_submit():
+            entered_code = form.access_code.data.strip()
+
+            if verify_access_code(entered_code, access_code.code_hash):
                 add_audit_log(
                     "access_code_verified",
                     f"Успешная проверка кода для аренды №{rental.id}"
@@ -460,12 +528,14 @@ def create_app():
             return render_template(
                 "check_access_code.html",
                 rental=rental,
+                form=form,
                 error="Неверный код. Попробуйте ещё раз."
             )
 
         return render_template(
             "check_access_code.html",
             rental=rental,
+            form=form,
             error=None
         )
 
@@ -480,4 +550,5 @@ if __name__ == "__main__":
         db.create_all()
         print("База данных подключена!")
 
-    app.run(debug=True)
+    # debug включается только явно: FLASK_DEBUG=1 в .env (никогда не на сервере)
+    app.run(debug=os.getenv("FLASK_DEBUG", "0") == "1")
