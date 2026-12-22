@@ -11,6 +11,12 @@
     'login_failed': 'Неудачный вход',
     'logout': 'Выход из системы',
     'profile_updated': 'Обновление профиля',
+    'admin_user_created': 'Создание пользователя',
+    'admin_user_updated': 'Изменение данных пользователя',
+    'admin_password_changed': 'Смена пароля администратором',
+    'admin_role_changed': 'Изменение роли',
+    'admin_user_deactivated': 'Блокировка пользователя',
+    'admin_user_activated': 'Разблокировка пользователя',
     'password_hash_upgraded': 'Хеш пароля обновлён до bcrypt',
     'rental_created': 'Создание заявки',
     'rental_approved': 'Подтверждение заявки',
@@ -29,7 +35,7 @@
     'access_before_rental', 'access_after_rental'
 ] %}
 {% set success_actions = ['login_success', 'rental_approved', 'access_code_verified'] %}
-{% set warning_actions = ['rental_rejected'] %}
+{% set warning_actions = ['rental_rejected', 'admin_password_changed', 'admin_role_changed', 'admin_user_deactivated'] %}
 
 <div class="page-head">
     <h1>Журнал аудита</h1>
@@ -63,7 +69,7 @@
     </div>
     <div class="stat is-warn">
         <span class="stat-value">{{ ns.warning }}</span>
-        <span class="stat-label">Отклонённые заявки</span>
+        <span class="stat-label">Требуют внимания</span>
     </div>
 </div>
 
@@ -77,7 +83,7 @@
             <button type="button" class="chip audit-filter is-active" data-kind="all">Все</button>
             <button type="button" class="chip audit-filter" data-kind="danger">Подозрительные</button>
             <button type="button" class="chip audit-filter" data-kind="success">Успешные</button>
-            <button type="button" class="chip audit-filter" data-kind="warning">Отклонённые</button>
+            <button type="button" class="chip audit-filter" data-kind="warning">Внимание</button>
             <button type="button" class="chip audit-filter" data-kind="normal">Прочие</button>
         </div>
 

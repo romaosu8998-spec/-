@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block title %}{% if user %}Пользователь №{{ user.id }}{% else %}Новый пользователь{% endif %}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    {% if user %}
+        <h1>Пользователь №{{ user.id }}</h1>
+        <p>{{ user.email }}. Телефон и паспорт показываются частично; оставьте поля пустыми, чтобы не менять значения.</p>
+    {% else %}
+        <h1>Новый пользователь</h1>
+        <p>Учётная запись создаётся сразу активной. Пароль можно будет сменить на странице пользователя.</p>
+    {% endif %}
+</div>
+
+<div class="split">
+    <section class="panel" aria-labelledby="data-title">
+        <h2 id="data-title">{% if user %}Данные пользователя{% else %}Данные учётной записи{% endif %}</h2>
+
+        {% if user and user.id == current_user.id %}
+            <p class="notice" style="margin-top:16px">Это ваша учётная запись: роль и статус изменить нельзя, чтобы не потерять доступ к панели.</p>
+        {% endif %}
+
+        <form method="POST" style="margin-top:18px">
+            {{ form.hidden_tag() }}
+
+            <div class="field">
+                {{ form.full_name.label }}
+                {{ form.full_name(class="input", maxlength="150", autocomplete="off") }}
+                {% for error in form.full_name.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            <div class="field">
+                {{ form.email.label }}
+                {{ form.email(class="input", type="email", maxlength="150", autocomplete="off") }}
+                {% for error in form.email.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            <div class="field">
+                {{ form.phone.label }}
+                {{ form.phone(class="input", type="tel", maxlength="30", placeholder="+7 900 123-45-67", autocomplete="off") }}
+                {% if user %}<p class="hint">Сейчас: {{ user.masked_phone or 'не указан' }}</p>{% endif %}
+                {% for error in form.phone.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            <div class="field">
+                {{ form.passport_number.label }}
+                {{ form.passport_number(class="input", inputmode="numeric", maxlength="20", placeholder="1234 567890", autocomplete="off") }}
+                {% if user %}<p class="hint">Сейчас: {{ user.masked_passport or 'не указан' }}</p>{% endif %}
+                {% for error in form.passport_number.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            <div class="field">
+                {{ form.role.label }}
+                {{ form.role(class="input") }}
+                {% for error in form.role.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            {% if user %}
+            <div class="field">
+                <label class="check" for="active">
+                    {{ form.active() }} {{ form.active.label.text }}
+                </label>
+                <p class="hint">Заблокированный пользователь не может войти, его открытые сессии завершаются.</p>
+            </div>
+            {% else %}
+            <div class="field">
+                {{ form.password.label }}
+                {{ form.password(class="input", autocomplete="new-password") }}
+                <p class="hint">От 8 до 72 символов.</p>
+                {% for error in form.password.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            <div class="field">
+                {{ form.confirm_password.label }}
+                {{ form.confirm_password(class="input", autocomplete="new-password") }}
+                {% for error in form.confirm_password.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+            {% endif %}
+
+            {{ form.submit(class="btn btn-block") }}
+        </form>
+
+        <p class="back"><a href="{{ url_for('admin_users') }}">К списку пользователей</a></p>
+    </section>
+
+    {% if user %}
+    <section class="panel" aria-labelledby="pw-title">
+        <h2 id="pw-title">Смена пароля</h2>
+        <p class="muted" style="margin-top:8px">После смены все активные сессии этого пользователя завершаются.</p>
+
+        <form method="POST" action="{{ url_for('admin_change_password', user_id=user.id) }}" style="margin-top:18px">
+            {{ pw_form.hidden_tag() }}
+
+            <div class="field">
+                {{ pw_form.new_password.label }}
+                {{ pw_form.new_password(class="input", autocomplete="new-password") }}
+                <p class="hint">От 8 до 72 символов.</p>
+                {% for error in pw_form.new_password.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            <div class="field">
+                {{ pw_form.confirm_password.label }}
+                {{ pw_form.confirm_password(class="input", autocomplete="new-password") }}
+                {% for error in pw_form.confirm_password.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+            </div>
+
+            {{ pw_form.submit(class="btn btn-secondary btn-block") }}
+        </form>
+
+        <dl class="facts" style="margin-top:24px">
+            <div><dt>Зарегистрирован</dt><dd class="num">{{ user.created_at.strftime('%d.%m.%Y') }}</dd></div>
+            <div><dt>Статус</dt><dd>{{ 'Активен' if user.is_active else 'Заблокирован' }}</dd></div>
+        </dl>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

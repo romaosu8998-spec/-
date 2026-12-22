@@ -71,12 +71,16 @@ def login():
         user = User.query.filter_by(email=email).first()
 
         if user and user.is_active and user.check_password(form.password.data):
+            # Обновление старого хеша выполняем ДО login_user: идентификатор сессии
+            # зависит от хеша пароля.
+            upgraded = user.upgrade_hash_if_needed(form.password.data)
+
             session.permanent = True
             login_user(user)
 
             add_audit_log("login_success", f"Успешный вход: {email}", user_id=user.id)
 
-            if user.upgrade_hash_if_needed(form.password.data):
+            if upgraded:
                 add_audit_log(
                     "password_hash_upgraded",
                     f"Хеш пароля {email} обновлён до bcrypt",

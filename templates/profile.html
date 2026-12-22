@@ -34,7 +34,7 @@
 
             <div class="field">
                 {{ form.phone.label }}
-                {{ form.phone(class="input", autocomplete="tel", placeholder="+7 900 123-45-67") }}
+                {{ form.phone(class="input", type="tel", maxlength="30", autocomplete="tel", placeholder="+7 900 123-45-67") }}
                 {% for error in form.phone.errors %}
                     <p class="field-error">{{ error }}</p>
                 {% endfor %}
@@ -42,7 +42,7 @@
 
             <div class="field">
                 {{ form.passport_number.label }}
-                {{ form.passport_number(class="input", autocomplete="off", placeholder="1234 567890") }}
+                {{ form.passport_number(class="input", inputmode="numeric", maxlength="20", autocomplete="off", placeholder="1234 567890") }}
                 <p class="hint">Новые значения заменят сохранённые.</p>
                 {% for error in form.passport_number.errors %}
                     <p class="field-error">{{ error }}</p>

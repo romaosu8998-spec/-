@@ -1,3 +1,4 @@
+import hashlib
 from datetime import datetime
 from werkzeug.security import check_password_hash
 from extensions import db, bcrypt
@@ -75,6 +76,14 @@ class User(UserMixin, db.Model):
         default=datetime.utcnow,
         nullable=False
     )
+
+    @property
+    def session_digest(self):
+        """Отпечаток пароля: при смене пароля все старые сессии пользователя становятся недействительными."""
+        return hashlib.sha256(self.password_hash.encode("utf-8")).hexdigest()[:16]
+
+    def get_id(self):
+        return f"{self.id}:{self.session_digest}"
 
     @property
     def masked_phone(self):

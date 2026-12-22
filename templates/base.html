@@ -44,6 +44,8 @@
                     {% endif %}
 
                     {% if current_user.role == 'admin' %}
+                        <a href="{{ url_for('admin_users') }}"
+                           class="{{ 'is-active' if ep in ['admin_users', 'admin_create_user', 'admin_edit_user', 'admin_change_password'] }}">Пользователи</a>
                         <a href="{{ url_for('audit_logs') }}"
                            class="{{ 'is-active' if ep == 'audit_logs' }}">Журнал аудита</a>
                     {% endif %}

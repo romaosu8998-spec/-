@@ -43,6 +43,11 @@
     {% endif %}
 
     {% if current_user.role == 'admin' %}
+    <a href="{{ url_for('admin_users') }}" class="link-row">
+        <h3>Пользователи</h3>
+        <p>Добавление и изменение учётных записей, смена паролей, блокировка.</p>
+    </a>
+
     <a href="{{ url_for('audit_logs') }}" class="link-row">
         <h3>Журнал аудита</h3>
         <p>Действия пользователей и события безопасности.</p>

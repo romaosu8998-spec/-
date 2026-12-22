@@ -1,14 +1,15 @@
 import hashlib
 import hmac
+import math
 import os
 import secrets
 from datetime import datetime, time, date
 from zoneinfo import ZoneInfo
 
 from flask import Flask, redirect, url_for, render_template, request, flash
-from flask_login import login_required, current_user
+from flask_login import login_required, current_user, login_user
 from flask_wtf.csrf import CSRFProtect
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 
 from audit import add_audit_log
@@ -16,7 +17,11 @@ from auth import auth
 from config import Config
 from decorators import role_required
 from extensions import db, login_manager, bcrypt
-from forms import RentalForm, AccessCodeForm, ProfileForm
+from forms import (
+    RentalForm, AccessCodeForm, ProfileForm,
+    AdminUserCreateForm, AdminUserEditForm, AdminPasswordForm,
+    ROLE_NAMES
+)
 from models import User, Warehouse, Cell, Rental, AuditLog, AccessCode
 
 PBKDF2_ITERATIONS = 200_000
@@ -32,8 +37,22 @@ def create_app():
     CSRFProtect(app)
 
     @login_manager.user_loader
-    def load_user(user_id):
-        return db.session.get(User, int(user_id))
+    def load_user(session_id):
+        # Идентификатор сессии: "<id>:<отпечаток пароля>". После смены пароля
+        # или блокировки пользователя старые сессии перестают работать.
+        try:
+            user_id, digest = str(session_id).split(":", 1)
+            user = db.session.get(User, int(user_id))
+        except (ValueError, TypeError):
+            return None
+
+        if user is None or not user.is_active:
+            return None
+
+        if not hmac.compare_digest(digest, user.session_digest):
+            return None
+
+        return user
 
     def error_page(message, status):
         """Единая страница ошибки вместо голого текста."""
@@ -160,8 +179,11 @@ def create_app():
             try:
                 price = float(max_price)
 
-                if price >= 0:
+                # nan и inf приводили бы к ошибке на уровне БД
+                if math.isfinite(price) and 0 <= price <= 10_000_000:
                     query = query.filter(Cell.daily_price <= price)
+                else:
+                    max_price = ""
 
             except ValueError:
                 max_price = ""
@@ -367,6 +389,221 @@ def create_app():
     @role_required("admin")
     def admin_panel():
         return render_template("role_page.html", title="Панель администратора", text="Полный доступ к системе.")
+
+    # ------------------------------------------------------------------
+    # Панель администратора: пользователи
+    # ------------------------------------------------------------------
+
+    @app.route("/admin/users")
+    @login_required
+    @role_required("admin")
+    def admin_users():
+        q = request.args.get("q", "").strip()[:100]
+        role = request.args.get("role", "")
+        state = request.args.get("state", "")
+        page = request.args.get("page", 1, type=int) or 1
+
+        query = User.query
+
+        if q:
+            escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            conditions = [User.email.ilike(f"%{escaped}%", escape="\\")]
+
+            if q.isascii() and q.isdigit() and len(q) <= 9:
+                conditions.append(User.id == int(q))
+
+            query = query.filter(or_(*conditions))
+
+        if role in ROLE_NAMES:
+            query = query.filter(User.role == role)
+        else:
+            role = ""
+
+        if state == "active":
+            query = query.filter(User.is_active.is_(True))
+        elif state == "blocked":
+            query = query.filter(User.is_active.is_(False))
+        else:
+            state = ""
+
+        pagination = query.order_by(User.id).paginate(
+            page=max(page, 1), per_page=25, error_out=False
+        )
+
+        return render_template(
+            "admin_users.html",
+            users=pagination.items,
+            pagination=pagination,
+            q=q, role=role, state=state,
+            role_names=ROLE_NAMES
+        )
+
+    @app.route("/admin/users/new", methods=["GET", "POST"])
+    @login_required
+    @role_required("admin")
+    def admin_create_user():
+        form = AdminUserCreateForm()
+
+        if form.validate_on_submit():
+            email = form.email.data.strip().lower()
+
+            user = User(
+                full_name=form.full_name.data,
+                email=email,
+                phone=form.phone.data,
+                passport_number=form.passport_number.data,
+                role=form.role.data,
+                is_active=True
+            )
+            user.set_password(form.password.data)
+            db.session.add(user)
+
+            try:
+                db.session.flush()
+
+                add_audit_log(
+                    "admin_user_created",
+                    f"Администратор {current_user.email} создал пользователя {email} "
+                    f"(роль: {ROLE_NAMES[user.role]})"
+                )
+
+                db.session.commit()
+
+                flash(f"Пользователь {email} создан.", "success")
+                return redirect(url_for("admin_users"))
+
+            except IntegrityError:
+                db.session.rollback()
+                flash("Пользователь с такой почтой уже существует.", "danger")
+
+        return render_template(
+            "admin_user_form.html",
+            form=form, user=None, pw_form=None, role_names=ROLE_NAMES
+        )
+
+    @app.route("/admin/users/<int:user_id>/edit", methods=["GET", "POST"])
+    @login_required
+    @role_required("admin")
+    def admin_edit_user(user_id):
+        user = db.session.get(User, user_id)
+
+        if user is None:
+            return error_page("Пользователь не найден.", 404)
+
+        form = AdminUserEditForm(user_id=user.id)
+
+        if request.method == "GET":
+            form.full_name.data = user.full_name
+            form.email.data = user.email
+            form.role.data = user.role
+            form.active.data = user.is_active
+
+        if form.validate_on_submit():
+            new_email = form.email.data.strip().lower()
+            new_role = form.role.data
+            new_active = bool(form.active.data)
+
+            # Защита от потери доступа: свою роль и статус менять нельзя
+            if user.id == current_user.id and (new_role != user.role or not new_active):
+                flash("Нельзя изменить собственную роль или отключить собственную учётную запись.", "danger")
+                return redirect(url_for("admin_edit_user", user_id=user.id))
+
+            changed = []
+            old_email, old_role, old_active = user.email, user.role, user.is_active
+
+            if form.full_name.data != user.full_name:
+                user.full_name = form.full_name.data
+                changed.append("ФИО")
+
+            if new_email != old_email:
+                user.email = new_email
+                changed.append(f"email ({old_email} → {new_email})")
+
+            if form.phone.data:
+                user.phone = form.phone.data
+                changed.append("телефон")
+
+            if form.passport_number.data:
+                user.passport_number = form.passport_number.data
+                changed.append("паспорт")
+
+            actor = current_user.email
+
+            if new_role != old_role:
+                user.role = new_role
+                add_audit_log(
+                    "admin_role_changed",
+                    f"Администратор {actor} изменил роль {new_email}: "
+                    f"{ROLE_NAMES.get(old_role, old_role)} → {ROLE_NAMES[new_role]}"
+                )
+
+            if new_active != old_active:
+                user.is_active = new_active
+                add_audit_log(
+                    "admin_user_activated" if new_active else "admin_user_deactivated",
+                    f"Администратор {actor} "
+                    f"{'разблокировал' if new_active else 'заблокировал'} пользователя {new_email}"
+                )
+
+            if changed:
+                add_audit_log(
+                    "admin_user_updated",
+                    f"Администратор {actor} изменил данные пользователя {new_email}: "
+                    + ", ".join(changed)
+                )
+
+            try:
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                flash("Эта почта уже используется другим пользователем.", "danger")
+                return redirect(url_for("admin_edit_user", user_id=user.id))
+
+            flash("Изменения сохранены.", "success")
+            return redirect(url_for("admin_edit_user", user_id=user.id))
+
+        return render_template(
+            "admin_user_form.html",
+            form=form, user=user, pw_form=AdminPasswordForm(), role_names=ROLE_NAMES
+        )
+
+    @app.route("/admin/users/<int:user_id>/password", methods=["POST"])
+    @login_required
+    @role_required("admin")
+    def admin_change_password(user_id):
+        user = db.session.get(User, user_id)
+
+        if user is None:
+            return error_page("Пользователь не найден.", 404)
+
+        pw_form = AdminPasswordForm()
+
+        if pw_form.validate_on_submit():
+            user.set_password(pw_form.new_password.data)
+
+            add_audit_log(
+                "admin_password_changed",
+                f"Администратор {current_user.email} сменил пароль пользователя {user.email}"
+            )
+            db.session.commit()
+
+            # Свою сессию обновляем, чужие (с прежним паролем) перестают действовать
+            if user.id == current_user.id:
+                login_user(user)
+
+            flash(f"Пароль пользователя {user.email} изменён. Его активные сессии завершены.", "success")
+            return redirect(url_for("admin_edit_user", user_id=user.id))
+
+        form = AdminUserEditForm(user_id=user.id)
+        form.full_name.data = user.full_name
+        form.email.data = user.email
+        form.role.data = user.role
+        form.active.data = user.is_active
+
+        return render_template(
+            "admin_user_form.html",
+            form=form, user=user, pw_form=pw_form, role_names=ROLE_NAMES
+        )
 
     @app.route("/admin/audit")
     @login_required

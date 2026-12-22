@@ -432,6 +432,13 @@ td .sub { display: block; color: var(--ink-3); font-size: 0.85rem; }
 .error-page h1 { font-size: 1.75rem; margin-bottom: 10px; }
 .error-page p { color: var(--ink-2); }
 
+/* ---------- Администрирование ---------- */
+
+.page-head-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--ink); }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--line); }
+
 /* ---------- Адаптивность ---------- */
 
 @media (max-width: 860px) {
