@@ -23,6 +23,8 @@ def register():
         user = User(
             full_name=form.full_name.data.strip(),
             email=email,
+            phone=form.phone.data,
+            passport_number=form.passport_number.data,
             role="client"
         )
         user.set_password(form.password.data)

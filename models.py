@@ -5,6 +5,22 @@ from flask_login import UserMixin
 from crypto_utils import encrypt_data, decrypt_data
 from sqlalchemy.types import TypeDecorator, String
 
+def mask_digits(value, keep=2):
+    """Заменяет все цифры, кроме последних keep, на «*» (форматирование сохраняется)."""
+    total = sum(ch.isdigit() for ch in value)
+    seen = 0
+    result = []
+
+    for ch in value:
+        if ch.isdigit():
+            seen += 1
+            result.append(ch if seen > total - keep else "*")
+        else:
+            result.append(ch)
+
+    return "".join(result)
+
+
 class EncryptedString(TypeDecorator):
     impl = String
     cache_ok = True
@@ -35,6 +51,11 @@ class User(UserMixin, db.Model):
         index=True
     )
 
+    # Персональные данные: в БД хранятся только в зашифрованном виде (Fernet).
+    # nullable=True, потому что у ранее созданных пользователей этих данных нет.
+    phone = db.Column(EncryptedString(500), nullable=True)
+    passport_number = db.Column(EncryptedString(500), nullable=True)
+
     password_hash = db.Column(db.String(255), nullable=False)
 
     role = db.Column(
@@ -54,6 +75,23 @@ class User(UserMixin, db.Model):
         default=datetime.utcnow,
         nullable=False
     )
+
+    @property
+    def masked_phone(self):
+        if not self.phone:
+            return None
+
+        if self.phone.startswith("+7 "):
+            return "+7 " + mask_digits(self.phone[3:], keep=2)
+
+        return mask_digits(self.phone, keep=2)
+
+    @property
+    def masked_passport(self):
+        if not self.passport_number:
+            return None
+
+        return mask_digits(self.passport_number, keep=3)
 
     def set_password(self, password):
         # Bcrypt: хеш со встроенной солью и параметром сложности (cost factor)

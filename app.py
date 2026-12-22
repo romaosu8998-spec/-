@@ -16,7 +16,7 @@ from auth import auth
 from config import Config
 from decorators import role_required
 from extensions import db, login_manager, bcrypt
-from forms import RentalForm, AccessCodeForm
+from forms import RentalForm, AccessCodeForm, ProfileForm
 from models import User, Warehouse, Cell, Rental, AuditLog, AccessCode
 
 PBKDF2_ITERATIONS = 200_000
@@ -118,6 +118,24 @@ def create_app():
     @login_required
     def dashboard():
         return render_template("dashboard.html")
+
+    @app.route("/profile", methods=["GET", "POST"])
+    @login_required
+    def profile():
+        form = ProfileForm()
+
+        if form.validate_on_submit():
+            current_user.phone = form.phone.data
+            current_user.passport_number = form.passport_number.data
+
+            # В журнал пишем только факт изменения, но не сами персональные данные
+            add_audit_log("profile_updated", "Обновлены контактные данные")
+            db.session.commit()
+
+            flash("Контактные данные сохранены.", "success")
+            return redirect(url_for("profile"))
+
+        return render_template("profile.html", form=form)
 
     @app.route("/catalog")
     def catalog():

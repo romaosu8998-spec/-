@@ -10,7 +10,19 @@
     <p>Роль в системе: {{ role_names.get(current_user.role, current_user.role) }}. Ниже разделы, доступные для этой роли.</p>
 </div>
 
+{% if not current_user.phone or not current_user.passport_number %}
+<p class="notice">
+    В профиле не указаны телефон или паспортные данные.
+    <a href="{{ url_for('profile') }}">Заполнить профиль</a>
+</p>
+{% endif %}
+
 <div class="links">
+    <a href="{{ url_for('profile') }}" class="link-row">
+        <h3>Профиль</h3>
+        <p>Телефон и паспортные данные. В базе хранятся в зашифрованном виде.</p>
+    </a>
+
     <a href="{{ url_for('catalog') }}" class="link-row">
         <h3>Каталог ячеек</h3>
         <p>Склады, размеры ячеек и стоимость аренды за сутки.</p>

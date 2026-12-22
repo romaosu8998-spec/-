@@ -30,6 +30,9 @@
                     <a href="{{ url_for('dashboard') }}"
                        class="{{ 'is-active' if ep == 'dashboard' }}">Личный кабинет</a>
 
+                    <a href="{{ url_for('profile') }}"
+                       class="{{ 'is-active' if ep == 'profile' }}">Профиль</a>
+
                     {% if current_user.role in ['client', 'admin'] %}
                         <a href="{{ url_for('my_rentals') }}"
                            class="{{ 'is-active' if ep in ['my_rentals', 'check_rental_code', 'generate_rental_code', 'rent_cell'] }}">Мои аренды</a>

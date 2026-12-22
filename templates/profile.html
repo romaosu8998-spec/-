@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}Профиль{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <h1>Профиль</h1>
+    <p>Контактные данные хранятся в базе в зашифрованном виде (Fernet) и показываются здесь только частично.</p>
+</div>
+
+<div class="split">
+    <section class="panel" aria-labelledby="data-title">
+        <h2 id="data-title">Текущие данные</h2>
+
+        <dl class="facts" style="border:0;padding:0;margin-top:18px">
+            <div><dt>ФИО</dt><dd>{{ current_user.full_name }}</dd></div>
+            <div><dt>Электронная почта</dt><dd>{{ current_user.email }}</dd></div>
+            <div>
+                <dt>Телефон</dt>
+                <dd class="num">{{ current_user.masked_phone or 'не указан' }}</dd>
+            </div>
+            <div>
+                <dt>Паспорт</dt>
+                <dd class="num">{{ current_user.masked_passport or 'не указан' }}</dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="panel" aria-labelledby="edit-title">
+        <h2 id="edit-title">Изменить данные</h2>
+
+        <form method="POST">
+            {{ form.hidden_tag() }}
+
+            <div class="field">
+                {{ form.phone.label }}
+                {{ form.phone(class="input", autocomplete="tel", placeholder="+7 900 123-45-67") }}
+                {% for error in form.phone.errors %}
+                    <p class="field-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div class="field">
+                {{ form.passport_number.label }}
+                {{ form.passport_number(class="input", autocomplete="off", placeholder="1234 567890") }}
+                <p class="hint">Новые значения заменят сохранённые.</p>
+                {% for error in form.passport_number.errors %}
+                    <p class="field-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            {{ form.submit(class="btn btn-block") }}
+        </form>
+    </section>
+</div>
+{% endblock %}

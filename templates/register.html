@@ -29,6 +29,23 @@
             </div>
 
             <div class="field">
+                {{ form.phone.label }}
+                {{ form.phone(class="input", autocomplete="tel", placeholder="+7 900 123-45-67") }}
+                {% for error in form.phone.errors %}
+                    <p class="field-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div class="field">
+                {{ form.passport_number.label }}
+                {{ form.passport_number(class="input", autocomplete="off", placeholder="1234 567890") }}
+                <p class="hint">Телефон и паспортные данные хранятся в базе только в зашифрованном виде.</p>
+                {% for error in form.passport_number.errors %}
+                    <p class="field-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+
+            <div class="field">
                 {{ form.password.label }}
                 {{ form.password(class="input", autocomplete="new-password") }}
                 <p class="hint">От 8 до 72 символов.</p>

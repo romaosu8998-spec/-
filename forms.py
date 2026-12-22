@@ -1,3 +1,4 @@
+import re
 from datetime import date
 
 from flask_wtf import FlaskForm
@@ -29,6 +30,29 @@ def bcrypt_length_limit(form, field):
         )
 
 
+def phone_format(form, field):
+    """Принимает +7 900 123-45-67, 8 (900) 123-45-67 и т.п.; сохраняет в едином формате."""
+    digits = re.sub(r"\D", "", field.data or "")
+
+    if len(digits) == 11 and digits[0] in "78":
+        digits = digits[1:]
+
+    if len(digits) != 10:
+        raise ValidationError("Введите номер в формате +7 900 123-45-67.")
+
+    field.data = f"+7 {digits[:3]} {digits[3:6]}-{digits[6:8]}-{digits[8:]}"
+
+
+def passport_format(form, field):
+    """Паспорт РФ: 4 цифры серии и 6 цифр номера."""
+    digits = re.sub(r"\D", "", field.data or "")
+
+    if len(digits) != 10:
+        raise ValidationError("Серия и номер паспорта: 10 цифр, например 1234 567890.")
+
+    field.data = f"{digits[:4]} {digits[4:]}"
+
+
 class RegistrationForm(FlaskForm):
     full_name = StringField(
         "ФИО",
@@ -44,6 +68,24 @@ class RegistrationForm(FlaskForm):
             DataRequired(message="Введите email."),
             Email(message="Введите корректный email."),
             Length(max=150)
+        ]
+    )
+
+    phone = StringField(
+        "Телефон",
+        validators=[
+            DataRequired(message="Введите номер телефона."),
+            Length(max=30),
+            phone_format
+        ]
+    )
+
+    passport_number = StringField(
+        "Серия и номер паспорта",
+        validators=[
+            DataRequired(message="Введите серию и номер паспорта."),
+            Length(max=20),
+            passport_format
         ]
     )
 
@@ -137,3 +179,27 @@ class AccessCodeForm(FlaskForm):
     )
 
     submit = SubmitField("Проверить")
+
+
+class ProfileForm(FlaskForm):
+    """Редактирование контактных данных (хранятся в зашифрованном виде)."""
+
+    phone = StringField(
+        "Телефон",
+        validators=[
+            DataRequired(message="Введите номер телефона."),
+            Length(max=30),
+            phone_format
+        ]
+    )
+
+    passport_number = StringField(
+        "Серия и номер паспорта",
+        validators=[
+            DataRequired(message="Введите серию и номер паспорта."),
+            Length(max=20),
+            passport_format
+        ]
+    )
+
+    submit = SubmitField("Сохранить")

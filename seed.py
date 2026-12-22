@@ -101,6 +101,18 @@ def random_full_name():
     ])
 
 
+def random_phone():
+    return (
+        f"+7 9{random.randint(0, 99):02d} {random.randint(0, 999):03d}-"
+        f"{random.randint(0, 99):02d}-{random.randint(0, 99):02d}"
+    )
+
+
+def random_passport():
+    """Вымышленные паспортные данные для тестов (не реальные люди)."""
+    return f"{random.randint(1000, 9999)} {random.randint(100000, 999999)}"
+
+
 def random_ip():
     return random.choice([
         f"192.168.{random.randint(0, 5)}.{random.randint(2, 254)}",
@@ -191,6 +203,8 @@ def seed(rentals_total, clients_total, with_audit):
         clients.append(User(
             full_name=random_full_name(),
             email=f"client{i:04d}@{SEED_EMAIL_DOMAIN}",
+            phone=random_phone(),
+            passport_number=random_passport(),
             password_hash=password_hash,
             role="client",
             is_active=True,
