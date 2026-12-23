@@ -1,0 +1,13 @@
+$kind: http-request
+name: "Каталог: недопустимый размер"
+url: "{{base_url}}/catalog?size=XXL"
+method: GET
+queryParams:
+  size: XXL
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Код ответа 200', function () { pm.response.to.have.status(200); });
+      pm.test('Сервер не вернул ошибку 500', function () { pm.expect(pm.response.code).to.be.below(500); });
+    language: text/javascript
+order: 11000

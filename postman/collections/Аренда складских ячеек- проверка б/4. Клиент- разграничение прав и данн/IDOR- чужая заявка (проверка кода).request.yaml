@@ -1,0 +1,11 @@
+$kind: http-request
+name: "IDOR: чужая заявка (проверка кода)"
+url: "{{base_url}}/my-rentals/{{foreign_rental_id}}/check-code"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Чужая заявка недоступна (403)', function () { pm.response.to.have.status(403); });
+      pm.test('Форма ввода кода не показана', function () { pm.expect(pm.response.text()).to.not.include("Проверка кода доступа"); });
+    language: text/javascript
+order: 7000

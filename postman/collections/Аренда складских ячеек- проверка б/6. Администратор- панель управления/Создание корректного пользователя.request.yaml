@@ -1,0 +1,30 @@
+$kind: http-request
+url: "{{base_url}}/admin/users/new"
+method: POST
+body:
+  type: urlencoded
+  content:
+    csrf_token: "{{csrf}}"
+    full_name: Созданный Администратором
+    email: "{{adm_new_email}}"
+    phone: +7 900 222-33-44
+    passport_number: 4321 765432
+    role: employee
+    password: Strong1234
+    confirm_password: Strong1234
+scripts:
+  - type: beforeRequest
+    code: |-
+      const url = pm.variables.replaceIn('{{base_url}}/admin/users/new');
+      pm.sendRequest({ url: url, method: 'GET' }, function (err, res) {
+          if (err) { console.error('CSRF: не удалось получить страницу', err); return; }
+          const m = /name="csrf_token"[^>]*value="([^"]+)"/.exec(res.text());
+          if (m) { pm.variables.set('csrf', m[1]); } else { console.warn('CSRF-токен не найден на ' + url); }
+      });
+    language: text/javascript
+  - type: afterResponse
+    code: pm.test('Пользователь создан', function () { pm.response.to.have.status(302); pm.expect(pm.response.headers.get('Location') || '').to.include("/admin/users"); });
+    language: text/javascript
+settings:
+  followRedirects: false
+order: 6000

@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{base_url}}/logout"
+method: POST
+body:
+  type: urlencoded
+  content:
+    csrf_token: "{{csrf}}"
+scripts:
+  - type: beforeRequest
+    code: |-
+      const url = pm.variables.replaceIn('{{base_url}}/dashboard');
+      pm.sendRequest({ url: url, method: 'GET' }, function (err, res) {
+          if (err) { console.error('CSRF: не удалось получить страницу', err); return; }
+          const m = /name="csrf_token"[^>]*value="([^"]+)"/.exec(res.text());
+          if (m) { pm.variables.set('csrf', m[1]); } else { console.warn('CSRF-токен не найден на ' + url); }
+      });
+    language: text/javascript
+  - type: afterResponse
+    code: pm.test('Выход выполнен, перенаправление на вход', function () { pm.response.to.have.status(302); pm.expect(pm.response.headers.get('Location') || '').to.include("/login"); });
+    language: text/javascript
+settings:
+  followRedirects: false
+order: 14000

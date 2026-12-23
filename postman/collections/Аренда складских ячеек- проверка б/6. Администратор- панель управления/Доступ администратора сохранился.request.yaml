@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{base_url}}/admin/users"
+method: GET
+scripts:
+  - type: afterResponse
+    code: pm.test('Роль администратора не изменилась', function () { pm.response.to.have.status(200); });
+    language: text/javascript
+order: 14000

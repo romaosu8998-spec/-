@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{base_url}}/admin/users?q={{adm_new_email}}"
+method: GET
+queryParams:
+  q: "{{adm_new_email}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Код ответа 200', function () { pm.response.to.have.status(200); });
+      pm.test('В ответе есть: Созданный Администратором', function () { pm.expect(pm.response.text()).to.include("Созданный Администратором"); });
+      const m = pm.response.text().match(/\/admin\/users\/(\d+)\/edit/);
+      pm.test('ID найден', function () { pm.expect(m).to.not.equal(null); });
+      if (m) { pm.collectionVariables.set('new_user_id', m[1]); }
+    language: text/javascript
+order: 7000

@@ -1,0 +1,17 @@
+$kind: collection
+name: "Аренда складских ячеек: проверка безопасности"
+description: "Автоматизированные проверки: разграничение прав, CSRF, валидация типов данных, IDOR, админ-панель, журнал аудита. Порядок запросов важен: запускайте через Collection Runner."
+variables:
+  base_url: http://127.0.0.1:5000
+  client_email: client0001@seed.example.com
+  client_password: Seed12345
+  employee_email: employee01@seed.example.com
+  employee_password: Seed12345
+  admin_email: admin@example.com
+  admin_password: CHANGE_ME
+  foreign_rental_id: "1"
+  reg_email: ""
+  adm_new_email: ""
+  new_user_id: ""
+  admin_id: ""
+  csrf: ""

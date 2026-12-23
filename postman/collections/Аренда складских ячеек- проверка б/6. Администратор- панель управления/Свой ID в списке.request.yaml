@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{base_url}}/admin/users?q={{admin_email}}"
+method: GET
+queryParams:
+  q: "{{admin_email}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Код ответа 200', function () { pm.response.to.have.status(200); });
+      const m = pm.response.text().match(/\/admin\/users\/(\d+)\/edit/);
+      if (m) { pm.collectionVariables.set('admin_id', m[1]); }
+    language: text/javascript
+order: 12000

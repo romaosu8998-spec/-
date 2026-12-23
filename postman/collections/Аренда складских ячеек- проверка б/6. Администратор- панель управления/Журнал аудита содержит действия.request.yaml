@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{base_url}}/admin/audit"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Код ответа 200', function () { pm.response.to.have.status(200); });
+      pm.test('В ответе есть: Смена пароля администратором', function () { pm.expect(pm.response.text()).to.include("Смена пароля администратором"); });
+      pm.test('В ответе есть: Блокировка пользователя', function () { pm.expect(pm.response.text()).to.include("Блокировка пользователя"); });
+      pm.test('В ответе есть: Создание пользователя', function () { pm.expect(pm.response.text()).to.include("Создание пользователя"); });
+      pm.test('Журнал содержит отказы в доступе (из шага 4)', function () { pm.expect(pm.response.text()).to.include("Отказ в доступе"); });
+      pm.test('Пароли в журнал не попадают', function () { pm.expect(pm.response.text()).to.not.include("Brand1New99"); });
+      pm.test('Пароли в журнал не попадают', function () { pm.expect(pm.response.text()).to.not.include("Strong1234"); });
+    language: text/javascript
+order: 15000

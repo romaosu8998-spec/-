@@ -1,0 +1,16 @@
+$kind: http-request
+name: POST /login без CSRF-токена
+url: "{{base_url}}/login"
+method: POST
+body:
+  type: urlencoded
+  content:
+    email: "{{client_email}}"
+    password: "{{client_password}}"
+scripts:
+  - type: afterResponse
+    code: pm.test('Запрос без CSRF-токена отклонён (400)', function () { pm.response.to.have.status(400); });
+    language: text/javascript
+settings:
+  followRedirects: false
+order: 6000

@@ -1,0 +1,28 @@
+$kind: http-request
+name: Заблокированный пользователь не может войти
+url: "{{base_url}}/login"
+method: POST
+body:
+  type: urlencoded
+  content:
+    csrf_token: "{{csrf}}"
+    email: "{{adm_new_email}}"
+    password: Brand1New99
+scripts:
+  - type: beforeRequest
+    code: |-
+      const url = pm.variables.replaceIn('{{base_url}}/login');
+      pm.sendRequest({ url: url, method: 'GET' }, function (err, res) {
+          if (err) { console.error('CSRF: не удалось получить страницу', err); return; }
+          const m = /name="csrf_token"[^>]*value="([^"]+)"/.exec(res.text());
+          if (m) { pm.variables.set('csrf', m[1]); } else { console.warn('CSRF-токен не найден на ' + url); }
+      });
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('Вход не выполнен', function () { pm.response.to.have.status(200); });
+      pm.test('В ответе есть: Неверная почта или пароль', function () { pm.expect(pm.response.text()).to.include("Неверная почта или пароль"); });
+    language: text/javascript
+settings:
+  followRedirects: false
+order: 1000

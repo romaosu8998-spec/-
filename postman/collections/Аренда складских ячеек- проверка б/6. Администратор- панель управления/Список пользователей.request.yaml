@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{base_url}}/admin/users"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Код ответа 200', function () { pm.response.to.have.status(200); });
+      pm.test('В ответе есть: Пользователи', function () { pm.expect(pm.response.text()).to.include("Пользователи"); });
+      pm.test('В ответе есть: Добавить пользователя', function () { pm.expect(pm.response.text()).to.include("Добавить пользователя"); });
+    language: text/javascript
+order: 2000

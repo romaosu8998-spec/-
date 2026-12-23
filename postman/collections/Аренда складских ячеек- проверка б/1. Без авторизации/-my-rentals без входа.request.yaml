@@ -1,0 +1,11 @@
+$kind: http-request
+name: /my-rentals без входа
+url: "{{base_url}}/my-rentals"
+method: GET
+scripts:
+  - type: afterResponse
+    code: pm.test('Перенаправление на /login', function () { pm.response.to.have.status(302); pm.expect(pm.response.headers.get('Location') || '').to.include("/login"); });
+    language: text/javascript
+settings:
+  followRedirects: false
+order: 5000

@@ -1,0 +1,32 @@
+$kind: http-request
+name: "Создание: недопустимая роль"
+url: "{{base_url}}/admin/users/new"
+method: POST
+body:
+  type: urlencoded
+  content:
+    csrf_token: "{{csrf}}"
+    full_name: Созданный Администратором
+    email: "{{adm_new_email}}"
+    phone: +7 900 222-33-44
+    passport_number: 4321 765432
+    role: superuser
+    password: Strong1234
+    confirm_password: Strong1234
+scripts:
+  - type: beforeRequest
+    code: |-
+      const url = pm.variables.replaceIn('{{base_url}}/admin/users/new');
+      pm.sendRequest({ url: url, method: 'GET' }, function (err, res) {
+          if (err) { console.error('CSRF: не удалось получить страницу', err); return; }
+          const m = /name="csrf_token"[^>]*value="([^"]+)"/.exec(res.text());
+          if (m) { pm.variables.set('csrf', m[1]); } else { console.warn('CSRF-токен не найден на ' + url); }
+      });
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('Код ответа 200', function () { pm.response.to.have.status(200); });
+      pm.test('В ответе есть: Not a valid choice', function () { pm.expect(pm.response.text()).to.include("Not a valid choice"); });
+      pm.test('Сервер не вернул ошибку 500', function () { pm.expect(pm.response.code).to.be.below(500); });
+    language: text/javascript
+order: 4000
